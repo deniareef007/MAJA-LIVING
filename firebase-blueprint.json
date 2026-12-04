@@ -1,0 +1,463 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace user profile for Maja Living ERP",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "MasterProduct": {
+      "title": "MasterProduct",
+      "description": "Master product catalog with wood cubic conversion defaults",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kusen", "Jendela", "Pintu", "Interior", "Wall Moulding"]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "defaultThickness": {
+          "type": "number"
+        },
+        "defaultWidth": {
+          "type": "number"
+        },
+        "defaultLength": {
+          "type": "number"
+        },
+        "rawMaterialCostPerM3": {
+          "type": "number"
+        },
+        "overheadPercentage": {
+          "type": "number"
+        },
+        "marginPercentage": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["m1", "m2", "unit", "set"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "category",
+        "code",
+        "defaultThickness",
+        "defaultWidth",
+        "defaultLength",
+        "rawMaterialCostPerM3",
+        "overheadPercentage",
+        "marginPercentage",
+        "unit",
+        "description",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Raw material and workshop inventory item",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kayu Log/Balok", "Kayu Olahan", "Aksesoris & Besi", "Kaca", "Finishing & Cat"]
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["m3", "m1", "pcs", "liter", "lembar"]
+        },
+        "stock": {
+          "type": "number"
+        },
+        "minStock": {
+          "type": "number"
+        },
+        "buyPrice": {
+          "type": "number"
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "category",
+        "unit",
+        "stock",
+        "minStock",
+        "buyPrice",
+        "supplier",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "End-to-end kusen & interior project record across 7 sequential stages",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "clientPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "projectTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "currentStage": {
+          "type": "string",
+          "enum": ["permintaan", "hpp", "rab_penawaran", "belanja", "fabrikasi", "pemasangan", "piutang"]
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "deadlineDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "requestNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "requestType": {
+          "type": "string",
+          "enum": ["Kusen", "Jendela", "Interior", "Paket Lengkap"]
+        },
+        "bomItems": {
+          "type": "array"
+        },
+        "directLaborCost": {
+          "type": "number"
+        },
+        "overheadCost": {
+          "type": "number"
+        },
+        "calculatedHPP": {
+          "type": "number"
+        },
+        "targetMarginPct": {
+          "type": "number"
+        },
+        "rabItems": {
+          "type": "array"
+        },
+        "subtotalRAB": {
+          "type": "number"
+        },
+        "taxAmount": {
+          "type": "number"
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "finalRABTotal": {
+          "type": "number"
+        },
+        "quotationNumber": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "quotationDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "quotationStatus": {
+          "type": "string",
+          "enum": ["Draft", "Terkirim", "Disetujui", "Ditolak"]
+        },
+        "purchaseOrderStatus": {
+          "type": "string",
+          "enum": ["Belum Belanja", "Sebagian", "Selesai Belanja"]
+        },
+        "purchasedMaterials": {
+          "type": "array"
+        },
+        "fabricationStatus": {
+          "type": "string",
+          "enum": ["Antrean", "Proses Potong & Serut", "Perakitan", "Finishing", "Selesai Fabrikasi"]
+        },
+        "fabricationProgress": {
+          "type": "number"
+        },
+        "supervisorName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "installationStatus": {
+          "type": "string",
+          "enum": ["Belum Jadwal", "Jadwal Survey", "Proses Pemasangan di Lokasi", "Selesai & Serah Terima"]
+        },
+        "installationDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "installationNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "termyns": {
+          "type": "array"
+        },
+        "arStatus": {
+          "type": "string",
+          "enum": ["Lunas", "Sebagian", "Belum Bayar"]
+        },
+        "totalAR": {
+          "type": "number"
+        },
+        "paidAR": {
+          "type": "number"
+        },
+        "createdDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "code",
+        "clientName",
+        "clientPhone",
+        "clientEmail",
+        "projectTitle",
+        "location",
+        "currentStage",
+        "startDate",
+        "deadlineDate",
+        "requestNotes",
+        "requestType",
+        "bomItems",
+        "directLaborCost",
+        "overheadCost",
+        "calculatedHPP",
+        "targetMarginPct",
+        "rabItems",
+        "subtotalRAB",
+        "taxAmount",
+        "discountAmount",
+        "finalRABTotal",
+        "quotationNumber",
+        "quotationDate",
+        "quotationStatus",
+        "purchaseOrderStatus",
+        "purchasedMaterials",
+        "fabricationStatus",
+        "fabricationProgress",
+        "supervisorName",
+        "installationStatus",
+        "termyns",
+        "arStatus",
+        "totalAR",
+        "paidAR",
+        "createdDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyReport": {
+      "title": "DailyReport",
+      "description": "Daily workshop and installation progress report linked to a project",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "activityDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "workerCount": {
+          "type": "number"
+        },
+        "progressPercentage": {
+          "type": "number"
+        },
+        "challenges": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "date",
+        "author",
+        "activityDescription",
+        "workerCount",
+        "progressPercentage",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID"
+    },
+    "/master_products/{productId}": {
+      "schema": { "$ref": "#/entities/MasterProduct" },
+      "description": "Master product catalog items owned by workspace user"
+    },
+    "/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Workshop raw materials inventory items owned by workspace user"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Kusen and interior design projects owned by workspace user"
+    },
+    "/daily_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/DailyReport" },
+      "description": "Daily progress logs linked to an existing project"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Maja Living - ERP & Project Management Kusen & Interior",
+  "description": "Sistem ERP terintegrasi untuk perusahaan kusen, jendela, dan interior design dengan kalkulator HPP, RAB, konversi kubikasi, fabrikasi, dan kontrol piutang.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

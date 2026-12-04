@@ -1,0 +1,344 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =====================================================================
+    // Global Hardened Primitives
+    // =====================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'deniareef@gmail.com';
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // =====================================================================
+    // Entity Validation Blueprints
+    // =====================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 150
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMasterProduct(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'category', 'code',
+          'defaultThickness', 'defaultWidth', 'defaultLength',
+          'rawMaterialCostPerM3', 'overheadPercentage', 'marginPercentage',
+          'unit', 'description', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'category', 'code',
+          'defaultThickness', 'defaultWidth', 'defaultLength',
+          'rawMaterialCostPerM3', 'overheadPercentage', 'marginPercentage',
+          'unit', 'description', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.category in ['Kusen', 'Jendela', 'Pintu', 'Interior', 'Wall Moulding']
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 50
+        && data.defaultThickness is number && data.defaultThickness >= 0
+        && data.defaultWidth is number && data.defaultWidth >= 0
+        && data.defaultLength is number && data.defaultLength >= 0
+        && data.rawMaterialCostPerM3 is number && data.rawMaterialCostPerM3 >= 0
+        && data.overheadPercentage is number && data.overheadPercentage >= 0 && data.overheadPercentage <= 500
+        && data.marginPercentage is number && data.marginPercentage >= 0 && data.marginPercentage <= 500
+        && data.unit in ['m1', 'm2', 'unit', 'set']
+        && data.description is string && data.description.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'category', 'unit',
+          'stock', 'minStock', 'buyPrice', 'supplier',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'category', 'unit',
+          'stock', 'minStock', 'buyPrice', 'supplier',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.category in ['Kayu Log/Balok', 'Kayu Olahan', 'Aksesoris & Besi', 'Kaca', 'Finishing & Cat']
+        && data.unit in ['m3', 'm1', 'pcs', 'liter', 'lembar']
+        && data.stock is number && data.stock >= 0
+        && data.minStock is number && data.minStock >= 0
+        && data.buyPrice is number && data.buyPrice >= 0
+        && data.supplier is string && data.supplier.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'clientName', 'clientPhone', 'clientEmail',
+          'projectTitle', 'location', 'currentStage', 'startDate', 'deadlineDate',
+          'requestNotes', 'requestType', 'bomItems', 'directLaborCost',
+          'overheadCost', 'calculatedHPP', 'targetMarginPct', 'rabItems',
+          'subtotalRAB', 'taxAmount', 'discountAmount', 'finalRABTotal',
+          'quotationNumber', 'quotationDate', 'quotationStatus',
+          'purchaseOrderStatus', 'purchasedMaterials', 'fabricationStatus',
+          'fabricationProgress', 'supervisorName', 'installationStatus',
+          'termyns', 'arStatus', 'totalAR', 'paidAR', 'createdDate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'clientName', 'clientPhone', 'clientEmail',
+          'projectTitle', 'location', 'currentStage', 'startDate', 'deadlineDate',
+          'requestNotes', 'requestType', 'bomItems', 'directLaborCost',
+          'overheadCost', 'calculatedHPP', 'targetMarginPct', 'rabItems',
+          'subtotalRAB', 'taxAmount', 'discountAmount', 'finalRABTotal',
+          'quotationNumber', 'quotationDate', 'quotationStatus',
+          'purchaseOrderStatus', 'purchasedMaterials', 'fabricationStatus',
+          'fabricationProgress', 'supervisorName', 'installationStatus',
+          'installationDate', 'installationNotes',
+          'termyns', 'arStatus', 'totalAR', 'paidAR', 'createdDate',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 50
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 150
+        && data.clientPhone is string && data.clientPhone.size() <= 40
+        && data.clientEmail is string && data.clientEmail.size() <= 150
+        && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 250
+        && data.location is string && data.location.size() <= 300
+        && data.currentStage in ['permintaan', 'hpp', 'rab_penawaran', 'belanja', 'fabrikasi', 'pemasangan', 'piutang']
+        && data.startDate is string && data.startDate.size() <= 30
+        && data.deadlineDate is string && data.deadlineDate.size() <= 30
+        && data.requestNotes is string && data.requestNotes.size() <= 2000
+        && data.requestType in ['Kusen', 'Jendela', 'Interior', 'Paket Lengkap']
+        && isBoundedMapList(data.bomItems, 50)
+        && data.directLaborCost is number && data.directLaborCost >= 0
+        && data.overheadCost is number && data.overheadCost >= 0
+        && data.calculatedHPP is number && data.calculatedHPP >= 0
+        && data.targetMarginPct is number && data.targetMarginPct >= 0 && data.targetMarginPct <= 500
+        && isBoundedMapList(data.rabItems, 50)
+        && data.subtotalRAB is number && data.subtotalRAB >= 0
+        && data.taxAmount is number && data.taxAmount >= 0
+        && data.discountAmount is number && data.discountAmount >= 0
+        && data.finalRABTotal is number && data.finalRABTotal >= 0
+        && data.quotationNumber is string && data.quotationNumber.size() <= 100
+        && data.quotationDate is string && data.quotationDate.size() <= 30
+        && data.quotationStatus in ['Draft', 'Terkirim', 'Disetujui', 'Ditolak']
+        && data.purchaseOrderStatus in ['Belum Belanja', 'Sebagian', 'Selesai Belanja']
+        && isBoundedMapList(data.purchasedMaterials, 50)
+        && data.fabricationStatus in ['Antrean', 'Proses Potong & Serut', 'Perakitan', 'Finishing', 'Selesai Fabrikasi']
+        && data.fabricationProgress is number && data.fabricationProgress >= 0 && data.fabricationProgress <= 100
+        && data.supervisorName is string && data.supervisorName.size() <= 150
+        && data.installationStatus in ['Belum Jadwal', 'Jadwal Survey', 'Proses Pemasangan di Lokasi', 'Selesai & Serah Terima']
+        && (!('installationDate' in data) || (data.installationDate is string && data.installationDate.size() <= 30))
+        && (!('installationNotes' in data) || (data.installationNotes is string && data.installationNotes.size() <= 2000))
+        && isBoundedMapList(data.termyns, 12)
+        && data.arStatus in ['Lunas', 'Sebagian', 'Belum Bayar']
+        && data.totalAR is number && data.totalAR >= 0
+        && data.paidAR is number && data.paidAR >= 0
+        && data.createdDate is string && data.createdDate.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyReport(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'date', 'author',
+          'activityDescription', 'workerCount', 'progressPercentage', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'date', 'author',
+          'activityDescription', 'workerCount', 'progressPercentage',
+          'challenges', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.date is string && data.date.size() <= 30
+        && data.author is string && data.author.size() <= 150
+        && data.activityDescription is string && data.activityDescription.size() >= 1 && data.activityDescription.size() <= 2000
+        && data.workerCount is number && data.workerCount >= 0 && data.workerCount <= 500
+        && data.progressPercentage is number && data.progressPercentage >= 0 && data.progressPercentage <= 100
+        && (!('challenges' in data) || (data.challenges is string && data.challenges.size() <= 2000))
+        && data.createdAt is timestamp;
+    }
+
+    // =====================================================================
+    // Collection Rules
+    // =====================================================================
+
+    // Users (PII strictly restricted to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Master Products
+    match /master_products/{productId} {
+      allow get: if isValidId(productId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(productId)
+        && isValidMasterProduct(incoming())
+        && incoming().id == productId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(productId)
+        && isValidMasterProduct(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'code', 'defaultThickness', 'defaultWidth',
+          'defaultLength', 'rawMaterialCostPerM3', 'overheadPercentage',
+          'marginPercentage', 'unit', 'description', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Inventory
+    match /inventory/{itemId} {
+      allow get: if isValidId(itemId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(itemId)
+        && isValidInventoryItem(incoming())
+        && incoming().id == itemId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(itemId)
+        && isValidInventoryItem(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'unit', 'stock', 'minStock',
+          'buyPrice', 'supplier', 'updatedAt'
+        ]);
+      allow delete: if isValidId(itemId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Projects (Contains client PII: restricted strictly to owner or admin)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && (existing().arStatus != 'Lunas' || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().code == existing().code
+        && incoming().createdDate == existing().createdDate
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Move workflow stage
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentStage', 'updatedAt'])
+          ||
+          // Action: Full project detail update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'clientPhone', 'clientEmail', 'projectTitle', 'location',
+            'currentStage', 'startDate', 'deadlineDate', 'requestNotes', 'requestType',
+            'bomItems', 'directLaborCost', 'overheadCost', 'calculatedHPP',
+            'targetMarginPct', 'rabItems', 'subtotalRAB', 'taxAmount',
+            'discountAmount', 'finalRABTotal', 'quotationNumber', 'quotationDate',
+            'quotationStatus', 'purchaseOrderStatus', 'purchasedMaterials',
+            'fabricationStatus', 'fabricationProgress', 'supervisorName',
+            'installationStatus', 'installationDate', 'installationNotes',
+            'termyns', 'arStatus', 'totalAR', 'paidAR', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Daily Reports (Linked via projectId to an existing owned Project)
+    match /daily_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && isValidDailyReport(incoming())
+        && incoming().id == reportId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && (
+          get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+          || isAdmin()
+        );
+      allow update: if false;
+      allow delete: if isValidId(reportId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}
