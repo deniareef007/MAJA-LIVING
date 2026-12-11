@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DailyReport, Project } from '../types';
+import { DailyReport, Employee, Project } from '../types';
 import { formatDate } from '../utils/formatters';
 import { ClipboardList, Plus, Users, Calendar, Bot } from 'lucide-react';
 import { GoogleGenAI } from '@google/genai';
@@ -7,16 +7,21 @@ import { GoogleGenAI } from '@google/genai';
 interface DailyProgressProps {
   reports: DailyReport[];
   projects: Project[];
+  employees?: Employee[];
   onAddReport: (report: DailyReport) => void;
+  onNewProject?: () => void;
 }
 
 export const DailyProgress: React.FC<DailyProgressProps> = ({
   reports,
   projects,
+  employees = [],
   onAddReport,
+  onNewProject,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState(projects[0]?.id || '');
+  const [selectedAuthor, setSelectedAuthor] = useState('');
   const [activityDescription, setActivityDescription] = useState('');
   const [workerCount, setWorkerCount] = useState(4);
   const [progressPercentage, setProgressPercentage] = useState(50);
@@ -58,6 +63,9 @@ Buat dalam 2-3 kalimat yang padat, profesional, dan informatif bahasa Indonesia.
   };
 
   const effectiveProjectId = selectedProjectId || projects[0]?.id || '';
+  const activeEmployees = employees.filter((e) => e.status === 'Aktif');
+  const effectiveAuthor =
+    selectedAuthor || activeEmployees[0]?.name || 'Tim Pengawas Maja Living';
 
   const handleSaveReport = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +77,7 @@ Buat dalam 2-3 kalimat yang padat, profesional, dan informatif bahasa Indonesia.
       id: `rep-${Date.now()}`,
       projectId: effectiveProjectId,
       date: new Date().toISOString().split('T')[0],
-      author: 'Tim Pengawas Maja Living',
+      author: effectiveAuthor,
       activityDescription,
       workerCount: Number(workerCount),
       progressPercentage: Number(progressPercentage),
@@ -108,7 +116,41 @@ Buat dalam 2-3 kalimat yang padat, profesional, dan informatif bahasa Indonesia.
 
       {/* Reports Feed */}
       <div className="space-y-4">
-        {reports.map((rep) => {
+        {reports.length === 0 ? (
+          <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
+            <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <ClipboardList className="w-6 h-6" />
+            </div>
+            <div className="space-y-1 max-w-md mx-auto">
+              <h3 className="text-base font-bold text-slate-800">Belum ada laporan progres harian</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                {projects.length === 0
+                  ? 'Buat proyek pertama Anda terlebih dahulu, lalu catat progres fabrikasi dan pemasangan harian di sini.'
+                  : 'Catat aktivitas tukang, progres persentase workshop, dan kendala lapangan secara harian.'}
+              </p>
+            </div>
+            {projects.length === 0 && onNewProject ? (
+              <button
+                type="button"
+                onClick={onNewProject}
+                className="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Buat Proyek Pertama</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(true)}
+                className="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Buat Laporan Pertama</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          reports.map((rep) => {
           const proj = projects.find(p => p.id === rep.projectId);
           return (
             <div key={rep.id} className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4">
@@ -147,8 +189,9 @@ Buat dalam 2-3 kalimat yang padat, profesional, dan informatif bahasa Indonesia.
                 </div>
               </div>
             </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {/* Modal Add Report */}
@@ -158,17 +201,49 @@ Buat dalam 2-3 kalimat yang padat, profesional, dan informatif bahasa Indonesia.
             <h3 className="text-xl font-bold text-slate-900 mb-4">Buat Laporan Progres Harian</h3>
 
             <form onSubmit={handleSaveReport} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Proyek</label>
-                <select
-                  value={effectiveProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600 font-medium"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>{p.code} - {p.projectTitle}</option>
-                  ))}
-                </select>
+              {projects.length === 0 && (
+                <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl p-3">
+                  Belum ada proyek tersedia. Silakan buat proyek baru terlebih dahulu sebelum mencatat laporan harian.
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Proyek</label>
+                  <select
+                    value={effectiveProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                    disabled={projects.length === 0}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600 font-medium disabled:bg-slate-100"
+                  >
+                    {projects.length === 0 ? (
+                      <option value="">Belum ada proyek</option>
+                    ) : (
+                      projects.map((p) => (
+                        <option key={p.id} value={p.id}>{p.code} - {p.projectTitle}</option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Pelapor / Pengawas</label>
+                  <input
+                    type="text"
+                    list="maja-reporter-options"
+                    value={effectiveAuthor}
+                    onChange={(e) => setSelectedAuthor(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                    placeholder="Nama pelapor / karyawan"
+                  />
+                  <datalist id="maja-reporter-options">
+                    {activeEmployees.map((emp) => (
+                      <option key={emp.id} value={emp.name}>
+                        {emp.position}
+                      </option>
+                    ))}
+                  </datalist>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -240,7 +315,8 @@ Buat dalam 2-3 kalimat yang padat, profesional, dan informatif bahasa Indonesia.
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium shadow-md cursor-pointer"
+                  disabled={projects.length === 0}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Simpan Laporan Harian
                 </button>

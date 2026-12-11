@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
@@ -6,35 +6,56 @@ import {
   seedWorkspaceIfEmpty,
   resetWorkspaceData,
   subscribeProjects,
-  subscribeMasterProducts,
+  subscribeMaterialRates,
+  subscribeProductCategories,
+  subscribeHppRecipes,
+  subscribeEmployees,
   subscribeInventory,
   subscribeDailyReports,
   createProjectDoc,
   updateProjectDoc,
   moveProjectStageDoc,
-  createMasterProductDoc,
-  updateMasterProductDoc,
-  deleteMasterProductDoc,
+  deleteProjectDoc,
+  createMaterialRateDoc,
+  updateMaterialRateDoc,
+  deleteMaterialRateDoc,
+  createProductCategoryDoc,
+  updateProductCategoryDoc,
+  deleteProductCategoryDoc,
+  createHppRecipeDoc,
+  updateHppRecipeDoc,
+  deleteHppRecipeDoc,
+  createEmployeeDoc,
+  updateEmployeeDoc,
+  deleteEmployeeDoc,
   createInventoryDoc,
   updateInventoryDoc,
   deleteInventoryDoc,
   createDailyReportDoc,
 } from './services/firestoreService';
-import { 
-  MasterProduct, 
-  InventoryItem, 
-  Project, 
+import {
+  ProductCategory,
+  Employee,
+  InventoryItem,
+  MaterialRateItem,
+  HppRecipe,
+  Project,
   ProjectStage,
-  DailyReport 
+  DailyReport,
 } from './types';
-import { Navbar } from './components/Navbar';
+import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
-import { MasterProducts } from './components/MasterProducts';
+import { MasterMaterials } from './components/MasterMaterials';
+import { MasterCategories } from './components/MasterCategories';
+import { MasterRecipes } from './components/MasterRecipes';
+import { MasterEmployees } from './components/MasterEmployees';
 import { InventoryManager } from './components/InventoryManager';
 import { ProjectsPipeline } from './components/ProjectsPipeline';
 import { DailyProgress } from './components/DailyProgress';
 import { FinanceAR } from './components/FinanceAR';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
+import { NewProjectFormModal } from './components/NewProjectFormModal';
+import { QuotationPrintModal } from './components/QuotationPrintModal';
 import { Building2, CheckCircle2, Loader2, LogIn, ShieldCheck, X } from 'lucide-react';
 
 export default function App() {
@@ -44,24 +65,43 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(false);
 
-  const [masterProducts, setMasterProducts] = useState<MasterProduct[]>([]);
+  const [materialRates, setMaterialRates] = useState<MaterialRateItem[]>([]);
+  const [productCategories, setProductCategories] = useState<ProductCategory[]>([]);
+  const [hppRecipes, setHppRecipes] = useState<HppRecipe[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
 
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState<boolean>(false);
+  const [printQuotationProject, setPrintQuotationProject] = useState<Project | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState<boolean>(false);
+
+  const nextProjectCode = useMemo(() => {
+    const seqNums = projects
+      .map((p) => {
+        const clean = (p.code || '').trim();
+        const mNew = /^026\.(\d+)$/.exec(clean);
+        if (mNew) return parseInt(mNew[1], 10);
+        const mLegacy = /^ML-2026-(\d+)$/.exec(clean);
+        if (mLegacy) return parseInt(mLegacy[1], 10);
+        return 0;
+      })
+      .filter((n) => !Number.isNaN(n) && n > 0);
+    const nextSeq = Math.max(0, ...seqNums) + 1;
+    return `026.${String(nextSeq).padStart(2, '0')}`;
+  }, [projects]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
-      setToastMessage(prev => (prev === msg ? null : prev));
+      setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3500);
   };
 
-  // Track Firebase Auth state
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -70,11 +110,13 @@ export default function App() {
     return () => unsubAuth();
   }, []);
 
-  // Only attach Firestore listeners when auth is ready AND user is authenticated
   useEffect(() => {
     if (!authReady || !user) {
       setProjects([]);
-      setMasterProducts([]);
+      setMaterialRates([]);
+      setProductCategories([]);
+      setHppRecipes([]);
+      setEmployees([]);
       setInventory([]);
       setDailyReports([]);
       return;
@@ -82,7 +124,10 @@ export default function App() {
 
     let isMounted = true;
     let unsubProjects: (() => void) | undefined;
-    let unsubProducts: (() => void) | undefined;
+    let unsubRates: (() => void) | undefined;
+    let unsubCategories: (() => void) | undefined;
+    let unsubRecipes: (() => void) | undefined;
+    let unsubEmployees: (() => void) | undefined;
     let unsubInventory: (() => void) | undefined;
     let unsubReports: (() => void) | undefined;
 
@@ -99,7 +144,10 @@ export default function App() {
             prev ? data.find((p) => p.id === prev.id) || null : null
           );
         });
-        unsubProducts = subscribeMasterProducts(user.uid, setMasterProducts);
+        unsubRates = subscribeMaterialRates(user.uid, setMaterialRates);
+        unsubCategories = subscribeProductCategories(user.uid, setProductCategories);
+        unsubRecipes = subscribeHppRecipes(user.uid, setHppRecipes);
+        unsubEmployees = subscribeEmployees(user.uid, setEmployees);
         unsubInventory = subscribeInventory(user.uid, setInventory);
         unsubReports = subscribeDailyReports(user.uid, setDailyReports);
       } catch (err) {
@@ -115,7 +163,10 @@ export default function App() {
     return () => {
       isMounted = false;
       unsubProjects?.();
-      unsubProducts?.();
+      unsubRates?.();
+      unsubCategories?.();
+      unsubRecipes?.();
+      unsubEmployees?.();
       unsubInventory?.();
       unsubReports?.();
     };
@@ -151,53 +202,21 @@ export default function App() {
     }
   };
 
-  const handleNewProject = async () => {
+  const handleNewProject = () => {
     if (!user) return;
-    const newProj: Project = {
-      id: `proj-${Date.now()}`,
-      code: `ML-2026-${String(projects.length + 1).padStart(3, '0')}`,
-      clientName: 'Nama Klien Baru',
-      clientPhone: '0812XXXXXXXX',
-      clientEmail: 'klien@email.com',
-      projectTitle: 'Pemesanan Kusen / Interior Baru',
-      location: 'Alamat Proyek Klien',
-      currentStage: 'permintaan',
-      startDate: new Date().toISOString().split('T')[0],
-      deadlineDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      requestNotes: 'Kebutuhan awal kusen & interior...',
-      requestType: 'Kusen',
-      bomItems: [],
-      directLaborCost: 3000000,
-      overheadCost: 1000000,
-      calculatedHPP: 4000000,
-      targetMarginPct: 35,
-      rabItems: [],
-      subtotalRAB: 10000000,
-      taxAmount: 1100000,
-      discountAmount: 0,
-      finalRABTotal: 11100000,
-      quotationNumber: `QTN/MAJA/2026/${Math.floor(100 + Math.random() * 900)}`,
-      quotationDate: new Date().toISOString().split('T')[0],
-      quotationStatus: 'Draft',
-      purchaseOrderStatus: 'Belum Belanja',
-      purchasedMaterials: [],
-      fabricationStatus: 'Antrean',
-      fabricationProgress: 0,
-      supervisorName: 'Pak Joko Santoso',
-      installationStatus: 'Belum Jadwal',
-      termyns: [
-        { id: 't-1', termName: 'DP 30%', percentage: 30, amount: 3330000, dueDate: new Date().toISOString().split('T')[0], status: 'Belum Lunas' },
-        { id: 't-2', termName: 'Pelunasan (70%)', percentage: 70, amount: 7770000, dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], status: 'Belum Lunas' }
-      ],
-      arStatus: 'Belum Bayar',
-      totalAR: 11100000,
-      paidAR: 0,
-      createdAt: new Date().toISOString().split('T')[0]
-    };
+    setIsNewProjectModalOpen(true);
+  };
 
+  const handleSaveNewProject = async (newProj: Project, action: 'draft' | 'print') => {
+    if (!user) return;
     await createProjectDoc(newProj, user.uid);
-    setSelectedProject(newProj);
-    showToast('Proyek baru tersimpan ke database.');
+    setIsNewProjectModalOpen(false);
+    if (action === 'print') {
+      setPrintQuotationProject(newProj);
+      showToast(`Proyek ${newProj.code} tersimpan & siap dicetak.`);
+    } else {
+      showToast(`Draft proyek ${newProj.code} tersimpan ke database.`);
+    }
   };
 
   const handleUpdateProject = async (updatedProject: Project) => {
@@ -208,6 +227,13 @@ export default function App() {
   const handleMoveProjectStage = async (projectId: string, newStage: ProjectStage) => {
     await moveProjectStageDoc(projectId, newStage);
     showToast('Tahap proyek diperbarui di database.');
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    if (!user) return;
+    await deleteProjectDoc(projectId, user.uid);
+    setSelectedProject(null);
+    showToast('Proyek berhasil dihapus dari database.');
   };
 
   if (!authReady) {
@@ -230,12 +256,10 @@ export default function App() {
           </div>
 
           <div className="space-y-2">
-            <span className="bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold px-3 py-1 rounded-full">
-              Maja Living ERP Cloud
-            </span>
+            <p className="text-xs font-semibold text-blue-700">Maja Living ERP Cloud</p>
             <h1 className="text-2xl font-bold text-slate-900 pt-1">Masuk ke Ruang Kerja</h1>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Kelola proyek kusen, jendela, interior, perhitungan HPP kubikasi, gudang, hingga kontrol piutang yang tersinkronisasi aman dengan Firebase Firestore.
+              Kelola proyek kusen, pintu, jendela, konversi kubikasi kayu, gudang, hingga kontrol piutang yang tersinkronisasi aman dengan Firebase Firestore.
             </p>
           </div>
 
@@ -268,8 +292,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-blue-600 selection:text-white">
-      <Navbar
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-blue-600 selection:text-white flex flex-row">
+      <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onNewProject={handleNewProject}
@@ -279,11 +303,13 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 max-w-[1600px] w-full mx-auto">
         {isWorkspaceLoading && projects.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 border border-slate-200 flex flex-col items-center justify-center space-y-3">
             <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-            <p className="text-sm text-slate-600 font-medium">Menyiapkan data Firestore Maja Living...</p>
+            <p className="text-sm text-slate-600 font-medium">
+              Menyiapkan data Firestore Maja Living...
+            </p>
           </div>
         ) : (
           <>
@@ -306,20 +332,77 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'master' && (
-              <MasterProducts
-                products={masterProducts}
-                onAddProduct={async (prod) => {
-                  await createMasterProductDoc(prod, user.uid);
-                  showToast('Master produk ditambahkan.');
+            {activeTab === 'master_materials' && (
+              <MasterMaterials
+                rates={materialRates}
+                onAddRate={async (rate) => {
+                  await createMaterialRateDoc(rate, user.uid);
+                  showToast(`"${rate.name}" ditambahkan ke Master Bahan.`);
                 }}
-                onUpdateProduct={async (prod) => {
-                  await updateMasterProductDoc(prod, user.uid);
-                  showToast('Master produk diperbarui.');
+                onUpdateRate={async (rate) => {
+                  await updateMaterialRateDoc(rate, user.uid);
+                  showToast(`Harga "${rate.name}" diperbarui & resep tersinkron.`);
                 }}
-                onDeleteProduct={async (id) => {
-                  await deleteMasterProductDoc(id);
-                  showToast('Master produk dihapus.');
+                onDeleteRate={async (id) => {
+                  await deleteMaterialRateDoc(id);
+                  showToast('Item bahan dihapus.');
+                }}
+              />
+            )}
+
+            {activeTab === 'master_categories' && (
+              <MasterCategories
+                categories={productCategories}
+                recipes={hppRecipes}
+                onAddCategory={async (cat) => {
+                  await createProductCategoryDoc(cat, user.uid);
+                  showToast(`Kategori "${cat.name}" ditambahkan.`);
+                }}
+                onUpdateCategory={async (cat) => {
+                  await updateProductCategoryDoc(cat, user.uid);
+                  showToast(`Kategori "${cat.name}" diperbarui.`);
+                }}
+                onDeleteCategory={async (id) => {
+                  await deleteProductCategoryDoc(id);
+                  showToast('Kategori pekerjaan dihapus.');
+                }}
+              />
+            )}
+
+            {activeTab === 'master_recipes' && (
+              <MasterRecipes
+                recipes={hppRecipes}
+                rates={materialRates}
+                categories={productCategories}
+                onAddRecipe={async (rec) => {
+                  await createHppRecipeDoc(rec, user.uid);
+                  showToast(`Resep HPP "${rec.name}" ditambahkan.`);
+                }}
+                onUpdateRecipe={async (rec) => {
+                  await updateHppRecipeDoc(rec, user.uid);
+                  showToast(`Resep HPP "${rec.name}" diperbarui.`);
+                }}
+                onDeleteRecipe={async (id) => {
+                  await deleteHppRecipeDoc(id);
+                  showToast('Resep HPP dihapus.');
+                }}
+              />
+            )}
+
+            {activeTab === 'master_employees' && (
+              <MasterEmployees
+                employees={employees}
+                onAddEmployee={async (emp) => {
+                  await createEmployeeDoc(emp, user.uid);
+                  showToast(`Karyawan "${emp.name}" ditambahkan.`);
+                }}
+                onUpdateEmployee={async (emp) => {
+                  await updateEmployeeDoc(emp, user.uid);
+                  showToast(`Data "${emp.name}" diperbarui.`);
+                }}
+                onDeleteEmployee={async (id) => {
+                  await deleteEmployeeDoc(id);
+                  showToast('Data karyawan dihapus.');
                 }}
               />
             )}
@@ -346,10 +429,12 @@ export default function App() {
               <DailyProgress
                 reports={dailyReports}
                 projects={projects}
+                employees={employees}
                 onAddReport={async (rep) => {
                   await createDailyReportDoc(rep, user.uid);
                   showToast('Laporan harian tersimpan.');
                 }}
+                onNewProject={handleNewProject}
               />
             )}
 
@@ -357,23 +442,48 @@ export default function App() {
               <FinanceAR
                 projects={projects}
                 onSelectProject={(p) => setSelectedProject(p)}
+                onNewProject={handleNewProject}
               />
             )}
           </>
         )}
       </main>
 
+      {/* New 1-Screen Project & HPP/RAB Form Modal */}
+      {isNewProjectModalOpen && (
+        <NewProjectFormModal
+          isOpen={isNewProjectModalOpen}
+          suggestedCode={nextProjectCode}
+          recipes={hppRecipes}
+          materialRates={materialRates}
+          categories={productCategories}
+          inventory={inventory}
+          employees={employees}
+          onClose={() => setIsNewProjectModalOpen(false)}
+          onSaveProject={handleSaveNewProject}
+        />
+      )}
+
       {/* Project Detail Modal */}
       {selectedProject && (
         <ProjectDetailModal
           project={selectedProject}
+          employees={employees}
           onClose={() => setSelectedProject(null)}
           onUpdateProject={async (upd) => {
             await handleUpdateProject(upd);
             setSelectedProject(upd);
           }}
+          onDeleteProject={handleDeleteProject}
+          onPrintQuotation={(proj) => setPrintQuotationProject(proj)}
         />
       )}
+
+      {/* Printable Quotation Preview Modal */}
+      <QuotationPrintModal
+        project={printQuotationProject}
+        onClose={() => setPrintQuotationProject(null)}
+      />
 
       {/* Confirm Reset Modal */}
       {confirmResetOpen && (
@@ -381,7 +491,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <h3 className="text-lg font-bold text-slate-900">Reset Data Cloud ERP?</h3>
             <p className="text-sm text-slate-600">
-              Seluruh data proyek, master produk, gudang, dan laporan harian Anda di Firestore akan dikembalikan ke data awal Maja Living.
+              Seluruh proyek dan laporan harian akan dikosongkan kembali menjadi 0 proyek, sedangkan master jenis kayu, kategori pekerjaan, resep HPP, karyawan, dan gudang di Firestore akan dikembalikan ke preset awal Maja Living.
             </p>
             <div className="flex justify-end space-x-2 pt-2">
               <button

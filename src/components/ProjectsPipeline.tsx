@@ -26,13 +26,11 @@ export const ProjectsPipeline: React.FC<ProjectsPipelineProps> = ({
   const [filterStage, setFilterStage] = useState<string>('all');
 
   const stages: { id: ProjectStage; label: string; number: string }[] = [
-    { id: 'permintaan', label: '1. Permintaan', number: '01' },
-    { id: 'hpp', label: '2. Hitung HPP', number: '02' },
-    { id: 'rab_penawaran', label: '3. RAB & Penawaran', number: '03' },
-    { id: 'belanja', label: '4. Belanja Bahan', number: '04' },
-    { id: 'fabrikasi', label: '5. Fabrikasi', number: '05' },
-    { id: 'pemasangan', label: '6. Pemasangan', number: '06' },
-    { id: 'piutang', label: '7. Kontrol Piutang', number: '07' },
+    { id: 'hpp_penawaran', label: '01 HPP & Penawaran', number: '01' },
+    { id: 'dp_belanja', label: '02 DP Masuk & Belanja Bahan', number: '02' },
+    { id: 'produksi', label: '03 Produksi Workshop', number: '03' },
+    { id: 'instalasi_adendum', label: '04 Instalasi & Adendum', number: '04' },
+    { id: 'pelunasan_tutup_buku', label: '05 Pelunasan & Tutup Buku', number: '05' },
   ];
 
   const filteredProjects = projects.filter(p => {
@@ -54,7 +52,7 @@ export const ProjectsPipeline: React.FC<ProjectsPipelineProps> = ({
             <h1 className="text-2xl font-bold text-slate-900">Daftar Proyek & Workflow Maja Living</h1>
           </div>
           <p className="text-slate-500 text-sm mt-1">
-            Pantau dan kelola seluruh tahapan proyek mulai dari permintaan, HPP, RAB penawaran, belanja, fabrikasi, hingga piutang.
+            Pantau dan kelola seluruh tahapan proyek mulai dari HPP & Penawaran, DP & Belanja Bahan, Produksi Workshop, Instalasi & Adendum, hingga Pelunasan & Tutup Buku.
           </p>
         </div>
         <button
@@ -62,7 +60,7 @@ export const ProjectsPipeline: React.FC<ProjectsPipelineProps> = ({
           className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-medium text-sm transition-all flex items-center justify-center space-x-2 shadow-md shadow-blue-600/20 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>Buat Proyek Baru</span>
+          <span>Proyek Baru</span>
         </button>
       </div>
 

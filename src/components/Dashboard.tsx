@@ -27,7 +27,7 @@ interface DashboardProps {
   onNewProject: () => void;
 }
 
-interface KanbanColumnConfig {
+interface StageColumnConfig {
   id: ProjectStage;
   step: string;
   title: string;
@@ -36,60 +36,44 @@ interface KanbanColumnConfig {
   badgeClass: string;
 }
 
-const KANBAN_COLUMNS: KanbanColumnConfig[] = [
+const WORKFLOW_COLUMNS: StageColumnConfig[] = [
   {
-    id: 'permintaan',
+    id: 'hpp_penawaran',
     step: '01',
-    title: 'Permintaan',
-    subtitle: 'Leads & Konsultasi',
+    title: 'HPP & Penawaran',
+    subtitle: 'Kalkulasi & QTN Klien',
     accentBar: 'bg-sky-500',
     badgeClass: 'bg-sky-100 text-sky-700 border-sky-200',
   },
   {
-    id: 'hpp',
+    id: 'dp_belanja',
     step: '02',
-    title: 'Hitung HPP',
-    subtitle: 'Kubikasi & BOM',
+    title: 'DP Masuk & Belanja Bahan',
+    subtitle: 'DP Terkunci & Pengadaan',
     accentBar: 'bg-indigo-500',
     badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   },
   {
-    id: 'rab_penawaran',
+    id: 'produksi',
     step: '03',
-    title: 'RAB & Penawaran',
-    subtitle: 'Harga Jual & QTN',
-    accentBar: 'bg-blue-500',
-    badgeClass: 'bg-blue-100 text-blue-700 border-blue-200',
+    title: 'Produksi Workshop',
+    subtitle: 'Fabrikasi & Finishing',
+    accentBar: 'bg-blue-600',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
   },
   {
-    id: 'belanja',
+    id: 'instalasi_adendum',
     step: '04',
-    title: 'Belanja Bahan',
-    subtitle: 'Pengadaan Material',
+    title: 'Instalasi & Adendum',
+    subtitle: 'Pemasangan & Kerja +/-',
     accentBar: 'bg-cyan-600',
     badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-200',
   },
   {
-    id: 'fabrikasi',
+    id: 'pelunasan_tutup_buku',
     step: '05',
-    title: 'Fabrikasi',
-    subtitle: 'Proses Workshop',
-    accentBar: 'bg-blue-700',
-    badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
-  },
-  {
-    id: 'pemasangan',
-    step: '06',
-    title: 'Pemasangan',
-    subtitle: 'Instalasi Lokasi',
-    accentBar: 'bg-sky-600',
-    badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
-  },
-  {
-    id: 'piutang',
-    step: '07',
-    title: 'Kontrol Piutang',
-    subtitle: 'Termyn & Pelunasan',
+    title: 'Pelunasan & Tutup Buku',
+    subtitle: 'BAST, Lunas & Laba Final',
     accentBar: 'bg-slate-700',
     badgeClass: 'bg-slate-200 text-slate-800 border-slate-300',
   },
@@ -110,19 +94,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Metrics
   const totalProjects = projects.length;
-  const activeProjects = projects.filter(p => p.currentStage !== 'piutang' || p.arStatus !== 'Lunas').length;
-  const totalRevenue = projects.reduce((acc, p) => acc + (p.quotationStatus === 'Disetujui' ? p.finalRABTotal : 0), 0);
+  const activeProjects = projects.filter(
+    (p) => p.currentStage !== 'pelunasan_tutup_buku' || p.arStatus !== 'Lunas'
+  ).length;
+  const totalRevenue = projects.reduce(
+    (acc, p) => acc + (p.quotationStatus === 'Disetujui' ? p.finalRABTotal : 0),
+    0
+  );
   const totalAR = projects.reduce((acc, p) => acc + p.totalAR, 0);
   const totalPaidAR = projects.reduce((acc, p) => acc + p.paidAR, 0);
   const remainingAR = totalAR - totalPaidAR;
-  const lowStockItems = inventory.filter(i => i.stock <= i.minStock);
+  const lowStockItems = inventory.filter((i) => i.stock <= i.minStock);
 
-  const filteredProjects = projects.filter(p => {
+  const filteredProjects = projects.filter((p) => {
     const matchesSearch =
       p.projectTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.code.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = typeFilter === 'Semua' || p.requestType === typeFilter;
+    const matchesType =
+      typeFilter === 'Semua' ||
+      (typeFilter === 'Kusen & Pintu'
+        ? p.requestType === 'Kusen & Pintu' ||
+          p.requestType === 'Kusen' ||
+          p.requestType === 'Jendela'
+        : p.requestType === typeFilter);
     return matchesSearch && matchesType;
   });
 
@@ -157,78 +152,89 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const moveStep = (e: React.MouseEvent, project: Project, direction: -1 | 1) => {
     e.stopPropagation();
-    const currentIndex = KANBAN_COLUMNS.findIndex(c => c.id === project.currentStage);
+    const currentIndex = WORKFLOW_COLUMNS.findIndex((c) => c.id === project.currentStage);
     const nextIndex = currentIndex + direction;
-    if (nextIndex >= 0 && nextIndex < KANBAN_COLUMNS.length) {
-      onMoveProjectStage(project.id, KANBAN_COLUMNS[nextIndex].id);
+    if (nextIndex >= 0 && nextIndex < WORKFLOW_COLUMNS.length) {
+      onMoveProjectStage(project.id, WORKFLOW_COLUMNS[nextIndex].id);
     }
   };
 
   return (
     <div className="space-y-6 pb-8">
       
-      {/* Top KPI Strip - Clean & Eye-Catching Blue Theme */}
+      {/* Top KPI Strip - Responsive spacing prevents number/icon overlap */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-blue-600 to-sky-500 p-5 rounded-2xl shadow-md shadow-blue-600/15 text-white flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-blue-100 uppercase tracking-wider">Proyek Aktif</p>
-            <h3 className="text-3xl font-bold mt-1">{activeProjects}</h3>
-            <p className="text-xs text-blue-100 mt-1">Dari {totalProjects} total proyek</p>
+        <div className="bg-gradient-to-br from-blue-600 to-sky-500 p-5 rounded-2xl shadow-md shadow-blue-600/15 text-white flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-blue-100 uppercase tracking-wider truncate">Proyek Aktif</p>
+            <h3 className="text-2xl xl:text-3xl font-bold mt-1 truncate">{activeProjects}</h3>
+            <p className="text-xs text-blue-100 mt-1 truncate">Dari {totalProjects} total proyek</p>
           </div>
-          <div className="w-12 h-12 bg-white/15 backdrop-blur-sm rounded-xl flex items-center justify-center border border-white/20">
-            <FolderKanban className="w-6 h-6 text-white" />
+          <div className="w-11 h-11 xl:w-12 xl:h-12 bg-white/15 backdrop-blur-sm rounded-xl flex items-center justify-center border border-white/20 shrink-0">
+            <FolderKanban className="w-5 h-5 xl:w-6 xl:h-6 text-white" />
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between hover:border-blue-300 transition-colors">
-          <div>
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">RAB Disetujui</p>
-            <h3 className="text-xl font-bold text-slate-900 mt-1 font-mono">{formatIDR(totalRevenue)}</h3>
-            <p className="text-xs text-emerald-600 mt-1 flex items-center font-medium">
-              <TrendingUp className="w-3.5 h-3.5 mr-1" /> Nilai Kontrak Aktif
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">RAB Disetujui</p>
+            <h3
+              title={formatIDR(totalRevenue)}
+              className="text-lg xl:text-2xl font-bold text-slate-900 mt-1 font-mono truncate"
+            >
+              {formatIDR(totalRevenue)}
+            </h3>
+            <p className="text-xs text-emerald-600 mt-1 flex items-center font-medium truncate">
+              <TrendingUp className="w-3.5 h-3.5 mr-1 shrink-0" />
+              <span className="truncate">Nilai Kontrak Aktif</span>
             </p>
           </div>
-          <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center border border-blue-100">
-            <DollarSign className="w-6 h-6" />
+          <div className="w-11 h-11 xl:w-12 xl:h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center border border-blue-100 shrink-0">
+            <DollarSign className="w-5 h-5 xl:w-6 xl:h-6" />
           </div>
         </div>
 
         <div
           onClick={() => onNavigateTab('finance')}
-          className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between hover:border-blue-300 transition-colors cursor-pointer"
+          className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors cursor-pointer"
         >
-          <div>
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Sisa Piutang (AR)</p>
-            <h3 className="text-xl font-bold text-blue-700 mt-1 font-mono">{formatIDR(remainingAR)}</h3>
-            <p className="text-xs text-slate-500 mt-1">Total tagihan {formatIDR(totalAR)}</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Sisa Piutang (AR)</p>
+            <h3
+              title={formatIDR(remainingAR)}
+              className="text-lg xl:text-2xl font-bold text-blue-700 mt-1 font-mono truncate"
+            >
+              {formatIDR(remainingAR)}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 truncate">Total tagihan {formatIDR(totalAR)}</p>
           </div>
-          <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center border border-sky-100">
-            <CreditCard className="w-6 h-6" />
+          <div className="w-11 h-11 xl:w-12 xl:h-12 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center border border-sky-100 shrink-0">
+            <CreditCard className="w-5 h-5 xl:w-6 xl:h-6" />
           </div>
         </div>
 
         <div
           onClick={() => onNavigateTab('inventory')}
-          className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between hover:border-blue-300 transition-colors cursor-pointer"
+          className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors cursor-pointer"
         >
-          <div>
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Stok Gudang Alert</p>
-            <h3 className={`text-3xl font-bold mt-1 ${lowStockItems.length > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Stok Gudang Alert</p>
+            <h3 className={`text-2xl xl:text-3xl font-bold mt-1 truncate ${lowStockItems.length > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
               {lowStockItems.length}
             </h3>
-            <p className="text-xs text-slate-500 mt-1">Item di bawah batas minimum</p>
+            <p className="text-xs text-slate-500 mt-1 truncate">Item di bawah batas minimum</p>
           </div>
-          <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${
+          <div className={`w-11 h-11 xl:w-12 xl:h-12 rounded-xl flex items-center justify-center border shrink-0 ${
             lowStockItems.length > 0
               ? 'bg-rose-50 text-rose-600 border-rose-100'
               : 'bg-blue-50 text-blue-600 border-blue-100'
           }`}>
-            <AlertTriangle className="w-6 h-6" />
+            <AlertTriangle className="w-5 h-5 xl:w-6 xl:h-6" />
           </div>
         </div>
       </div>
 
-      {/* Kanban Board Toolbar */}
+      {/* Board Toolbar */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
@@ -255,7 +261,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           {/* Type Filter Pills */}
           <div className="flex items-center bg-slate-100 p-1 rounded-xl gap-1 overflow-x-auto">
-            {['Semua', 'Kusen', 'Jendela', 'Interior', 'Paket Lengkap'].map((type) => (
+            {['Semua', 'Kusen & Pintu', 'Interior', 'Paket Lengkap'].map((type) => (
               <button
                 key={type}
                 onClick={() => setTypeFilter(type)}
@@ -271,7 +277,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           <button
-            onClick={() => onNavigateTab('master')}
+            onClick={() => onNavigateTab('master_recipes')}
             className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer"
           >
             <Calculator className="w-3.5 h-3.5" />
@@ -280,9 +286,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* Kanban Columns Board */}
+      {/* 5-Stage Columns Board */}
       <div className="flex gap-4 overflow-x-auto pb-4 kanban-scroll items-start">
-        {KANBAN_COLUMNS.map((column, colIdx) => {
+        {WORKFLOW_COLUMNS.map((column, colIdx) => {
           const columnProjects = filteredProjects.filter(p => p.currentStage === column.id);
           const columnTotalValue = columnProjects.reduce((acc, p) => acc + p.finalRABTotal, 0);
           const isDropTarget = dragOverStage === column.id;
@@ -377,7 +383,45 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         </div>
 
                         {/* Stage-specific micro progress */}
-                        {project.currentStage === 'fabrikasi' && (
+                        {project.currentStage === 'hpp_penawaran' && (
+                          <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-slate-500">Status Penawaran:</span>
+                              <span className={`font-semibold px-2 py-0.5 rounded-full ${
+                                project.quotationStatus === 'Disetujui'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : project.quotationStatus === 'Terkirim'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}>
+                                {project.quotationStatus}
+                              </span>
+                            </div>
+                            {project.technicalDataSource && (
+                              <div className="text-[10px] text-slate-500 flex items-center justify-between">
+                                <span>Sumber Teknis:</span>
+                                <span className={`font-medium ${
+                                  project.technicalDataSource === 'Gambar Kerja Klien'
+                                    ? 'text-amber-700'
+                                    : 'text-emerald-700'
+                                }`}>
+                                  {project.technicalDataSource}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {project.currentStage === 'dp_belanja' && (
+                          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                            <span className="text-slate-500">Belanja Bahan:</span>
+                            <span className="font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                              {project.purchaseOrderStatus}
+                            </span>
+                          </div>
+                        )}
+
+                        {project.currentStage === 'produksi' && (
                           <div className="mt-3 pt-2.5 border-t border-slate-100">
                             <div className="flex justify-between text-[11px] mb-1">
                               <span className="text-slate-500 flex items-center gap-1">
@@ -395,22 +439,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </div>
                         )}
 
-                        {project.currentStage === 'rab_penawaran' && (
-                          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                            <span className="text-slate-500">Status Penawaran:</span>
-                            <span className={`font-semibold px-2 py-0.5 rounded-full ${
-                              project.quotationStatus === 'Disetujui'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : project.quotationStatus === 'Terkirim'
-                                ? 'bg-blue-100 text-blue-700'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}>
-                              {project.quotationStatus}
-                            </span>
+                        {project.currentStage === 'instalasi_adendum' && (
+                          <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1 text-[11px]">
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-500">Instalasi:</span>
+                              <span className="font-semibold text-cyan-700 truncate max-w-[160px]">
+                                {project.installationStatus}
+                              </span>
+                            </div>
+                            {(project.adendumAmount ?? 0) !== 0 && (
+                              <div className="flex items-center justify-between">
+                                <span className="text-slate-500">Adendum:</span>
+                                <span className="font-mono font-bold text-amber-700">
+                                  {(project.adendumAmount ?? 0) > 0 ? '+' : ''}
+                                  {formatIDR(project.adendumAmount ?? 0)}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         )}
 
-                        {project.currentStage === 'piutang' && (
+                        {project.currentStage === 'pelunasan_tutup_buku' && (
                           <div className="mt-3 pt-2.5 border-t border-slate-100">
                             <div className="flex justify-between text-[11px] mb-1">
                               <span className="text-slate-500">Pembayaran Masuk</span>
@@ -449,7 +498,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             </button>
                             <button
                               type="button"
-                              disabled={colIdx === KANBAN_COLUMNS.length - 1}
+                              disabled={colIdx === WORKFLOW_COLUMNS.length - 1}
                               onClick={(e) => moveStep(e, project, 1)}
                               title="Lanjut ke Tahap Berikutnya"
                               className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
@@ -463,13 +512,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   })
                 )}
 
-                {column.id === 'permintaan' && (
+                {column.id === 'hpp_penawaran' && (
                   <button
                     onClick={onNewProject}
                     className="w-full py-2.5 border border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/50 hover:bg-blue-50 text-blue-600 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Permintaan Baru</span>
+                    <span>+ Proyek Baru</span>
                   </button>
                 )}
               </div>

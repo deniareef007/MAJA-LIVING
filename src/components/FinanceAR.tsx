@@ -1,14 +1,19 @@
 import React from 'react';
 import { Project } from '../types';
 import { formatIDR } from '../utils/formatters';
-import { DollarSign, ArrowRight } from 'lucide-react';
+import { DollarSign, ArrowRight, Plus, Wallet } from 'lucide-react';
 
 interface FinanceARProps {
   projects: Project[];
   onSelectProject: (project: Project) => void;
+  onNewProject?: () => void;
 }
 
-export const FinanceAR: React.FC<FinanceARProps> = ({ projects, onSelectProject }) => {
+export const FinanceAR: React.FC<FinanceARProps> = ({
+  projects,
+  onSelectProject,
+  onNewProject,
+}) => {
   const totalRABAll = projects.reduce((acc, p) => acc + p.finalRABTotal, 0);
   const totalPaidAll = projects.reduce((acc, p) => acc + p.paidAR, 0);
   const totalRemainingAR = totalRABAll - totalPaidAll;
@@ -53,7 +58,30 @@ export const FinanceAR: React.FC<FinanceARProps> = ({ projects, onSelectProject 
         </div>
 
         <div className="divide-y divide-slate-100">
-          {projects.map((project) => {
+          {projects.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                <Wallet className="w-6 h-6" />
+              </div>
+              <div className="space-y-1 max-w-md mx-auto">
+                <h3 className="text-base font-bold text-slate-800">Belum ada tagihan proyek</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Jadwal pembayaran DP, termyn, dan sisa piutang akan muncul otomatis setelah Anda membuat proyek pertama.
+                </p>
+              </div>
+              {onNewProject && (
+                <button
+                  type="button"
+                  onClick={onNewProject}
+                  className="inline-flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Buat Proyek Pertama</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            projects.map((project) => {
             const remaining = project.finalRABTotal - project.paidAR;
             return (
               <div key={project.id} className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:bg-blue-50/40 transition-colors">
@@ -104,7 +132,8 @@ export const FinanceAR: React.FC<FinanceARProps> = ({ projects, onSelectProject 
                 </div>
               </div>
             );
-          })}
+            })
+          )}
         </div>
       </div>
 

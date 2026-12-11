@@ -43,6 +43,10 @@ service cloud.firestore {
       return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
     }
 
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
     // =====================================================================
     // Entity Validation Blueprints
     // =====================================================================
@@ -57,6 +61,64 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMaterialRate(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'name', 'group', 'unit',
+          'pricePerUnit', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'name', 'group', 'unit',
+          'pricePerUnit', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 50
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.group in ['kayu_solid', 'upah_kerja', 'finishing', 'aksesoris', 'transportasi']
+        && data.unit in ['m3', 'm1', 'm2', 'unit', 'set', 'pcs', 'liter', 'kg', 'lembar', 'kaleng', 'trip']
+        && data.pricePerUnit is number && data.pricePerUnit >= 0
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHppRecipe(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'name', 'categoryName', 'subVariantName',
+          'sellingUnit', 'thicknessCm', 'widthCm', 'lengthCmPerSellingUnit',
+          'woodCoefficient', 'wastePct', 'defaultWoodMaterialId',
+          'supportingComponents', 'laborComponents', 'transportCostPerUnit',
+          'targetMarginPct', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'name', 'categoryName', 'subVariantName',
+          'sellingUnit', 'thicknessCm', 'widthCm', 'lengthCmPerSellingUnit',
+          'woodCoefficient', 'wastePct', 'defaultWoodMaterialId',
+          'supportingComponents', 'laborComponents', 'transportCostPerUnit',
+          'targetMarginPct', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 50
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 80
+        && data.subVariantName is string && data.subVariantName.size() <= 120
+        && data.sellingUnit in ['m1', 'm2', 'unit']
+        && data.thicknessCm is number && data.thicknessCm >= 0
+        && data.widthCm is number && data.widthCm >= 0
+        && data.lengthCmPerSellingUnit is number && data.lengthCmPerSellingUnit >= 0
+        && data.woodCoefficient is number && data.woodCoefficient >= 0
+        && data.wastePct is number && data.wastePct >= 0 && data.wastePct <= 200
+        && data.defaultWoodMaterialId is string && data.defaultWoodMaterialId.size() <= 128
+        && isBoundedMapList(data.supportingComponents, 25)
+        && isBoundedMapList(data.laborComponents, 15)
+        && data.transportCostPerUnit is number && data.transportCostPerUnit >= 0
+        && data.targetMarginPct is number && data.targetMarginPct >= 0 && data.targetMarginPct <= 500
+        && data.notes is string && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidMasterProduct(data) {
       return data.keys().hasAll([
           'id', 'ownerId', 'name', 'category', 'code',
@@ -66,22 +128,23 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'category', 'code',
-          'defaultThickness', 'defaultWidth', 'defaultLength',
+          'defaultThickness', 'defaultWidth', 'defaultLength', 'lengthUnit',
           'rawMaterialCostPerM3', 'overheadPercentage', 'marginPercentage',
           'unit', 'description', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
-        && data.category in ['Kusen', 'Jendela', 'Pintu', 'Interior', 'Wall Moulding']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
         && data.code is string && data.code.size() >= 1 && data.code.size() <= 50
         && data.defaultThickness is number && data.defaultThickness >= 0
         && data.defaultWidth is number && data.defaultWidth >= 0
         && data.defaultLength is number && data.defaultLength >= 0
+        && (!('lengthUnit' in data) || data.lengthUnit in ['cm'])
         && data.rawMaterialCostPerM3 is number && data.rawMaterialCostPerM3 >= 0
         && data.overheadPercentage is number && data.overheadPercentage >= 0 && data.overheadPercentage <= 500
         && data.marginPercentage is number && data.marginPercentage >= 0 && data.marginPercentage <= 500
-        && data.unit in ['m1', 'm2', 'unit', 'set']
+        && data.unit in ['m1', 'm2', 'm3', 'unit', 'set']
         && data.description is string && data.description.size() <= 1000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -127,13 +190,14 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'code', 'clientName', 'clientPhone', 'clientEmail',
           'projectTitle', 'location', 'currentStage', 'startDate', 'deadlineDate',
-          'requestNotes', 'requestType', 'bomItems', 'directLaborCost',
-          'overheadCost', 'calculatedHPP', 'targetMarginPct', 'rabItems',
-          'subtotalRAB', 'taxAmount', 'discountAmount', 'finalRABTotal',
-          'quotationNumber', 'quotationDate', 'quotationStatus',
-          'purchaseOrderStatus', 'purchasedMaterials', 'fabricationStatus',
-          'fabricationProgress', 'supervisorName', 'installationStatus',
-          'installationDate', 'installationNotes',
+          'requestNotes', 'requestType', 'technicalDataSource', 'lineItems',
+          'bomItems', 'directLaborCost', 'overheadCost', 'calculatedHPP',
+          'targetMarginPct', 'rabItems', 'subtotalRAB', 'taxAmount',
+          'discountAmount', 'finalRABTotal', 'quotationNumber', 'quotationDate',
+          'quotationStatus', 'purchaseOrderStatus', 'purchasedMaterials',
+          'fabricationStatus', 'fabricationProgress', 'supervisorName',
+          'installationStatus', 'installationDate', 'installationNotes',
+          'adendumNotes', 'adendumAmount', 'finalNetProfit',
           'termyns', 'arStatus', 'totalAR', 'paidAR', 'createdDate',
           'createdAt', 'updatedAt'
         ])
@@ -145,11 +209,13 @@ service cloud.firestore {
         && data.clientEmail is string && data.clientEmail.size() <= 150
         && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 250
         && data.location is string && data.location.size() <= 300
-        && data.currentStage in ['permintaan', 'hpp', 'rab_penawaran', 'belanja', 'fabrikasi', 'pemasangan', 'piutang']
+        && data.currentStage in ['hpp_penawaran', 'dp_belanja', 'produksi', 'instalasi_adendum', 'pelunasan_tutup_buku']
         && data.startDate is string && data.startDate.size() <= 30
         && data.deadlineDate is string && data.deadlineDate.size() <= 30
         && data.requestNotes is string && data.requestNotes.size() <= 2000
-        && data.requestType in ['Kusen', 'Jendela', 'Interior', 'Paket Lengkap']
+        && data.requestType in ['Kusen & Pintu', 'Interior', 'Paket Lengkap', 'Kusen', 'Jendela']
+        && (!('technicalDataSource' in data) || data.technicalDataSource in ['Gambar Kerja Klien', 'Hasil Survei Lapangan'])
+        && (!('lineItems' in data) || isBoundedMapList(data.lineItems, 100))
         && isBoundedMapList(data.bomItems, 50)
         && data.directLaborCost is number && data.directLaborCost >= 0
         && data.overheadCost is number && data.overheadCost >= 0
@@ -171,6 +237,9 @@ service cloud.firestore {
         && data.installationStatus in ['Belum Jadwal', 'Jadwal Survey', 'Proses Pemasangan di Lokasi', 'Selesai & Serah Terima']
         && (!('installationDate' in data) || (data.installationDate is string && data.installationDate.size() <= 30))
         && (!('installationNotes' in data) || (data.installationNotes is string && data.installationNotes.size() <= 2000))
+        && (!('adendumNotes' in data) || (data.adendumNotes is string && data.adendumNotes.size() <= 2000))
+        && (!('adendumAmount' in data) || data.adendumAmount is number)
+        && (!('finalNetProfit' in data) || data.finalNetProfit is number)
         && isBoundedMapList(data.termyns, 12)
         && data.arStatus in ['Lunas', 'Sebagian', 'Belum Bayar']
         && data.totalAR is number && data.totalAR >= 0
@@ -202,6 +271,45 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidProductCategory(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'description', 'subVariants', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && (!('subVariants' in data) || isBoundedStringList(data.subVariants, 30))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'name', 'position', 'department',
+          'phone', 'email', 'dailyWage', 'status', 'joinDate', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'name', 'position', 'department',
+          'phone', 'email', 'dailyWage', 'status', 'joinDate', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 150
+        && data.position is string && data.position.size() >= 1 && data.position.size() <= 120
+        && data.department in ['Workshop', 'Lapangan & Pemasangan', 'Desain & Estimasi', 'Keuangan & Admin']
+        && data.phone is string && data.phone.size() <= 40
+        && data.email is string && data.email.size() <= 150
+        && data.dailyWage is number && data.dailyWage >= 0
+        && data.status in ['Aktif', 'Cuti', 'Nonaktif']
+        && data.joinDate is string && data.joinDate.size() <= 30
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =====================================================================
     // Collection Rules
     // =====================================================================
@@ -227,10 +335,113 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(userId);
     }
 
+    // Material Rates (Master Jenis Kayu & Harga Bahan)
+    match /material_rates/{rateId} {
+      allow get: if isValidId(rateId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(rateId)
+        && isValidMaterialRate(incoming())
+        && incoming().id == rateId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(rateId)
+        && isValidMaterialRate(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'group', 'unit', 'pricePerUnit', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(rateId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Product Categories (Master Kategori & Jenis Pekerjaan)
+    match /product_categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(categoryId)
+        && isValidProductCategory(incoming())
+        && incoming().id == categoryId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(categoryId)
+        && isValidProductCategory(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'subVariants', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // HPP Recipes (Master Form Resep HPP Otomatis)
+    match /hpp_recipes/{recipeId} {
+      allow get: if isValidId(recipeId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(recipeId)
+        && isValidHppRecipe(incoming())
+        && incoming().id == recipeId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(recipeId)
+        && isValidHppRecipe(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'categoryName', 'subVariantName', 'sellingUnit',
+          'thicknessCm', 'widthCm', 'lengthCmPerSellingUnit', 'woodCoefficient',
+          'wastePct', 'defaultWoodMaterialId', 'supportingComponents',
+          'laborComponents', 'transportCostPerUnit', 'targetMarginPct',
+          'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(recipeId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Employees (Contains staff PII: strictly restricted to owner or admin)
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && incoming().id == employeeId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'position', 'department', 'phone', 'email',
+          'dailyWage', 'status', 'joinDate', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(employeeId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
     // Master Products
     match /master_products/{productId} {
       allow get: if isValidId(productId) && (isOwner(existing().ownerId) || isAdmin());
-      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
       allow create: if isVerified()
         && isValidId(productId)
         && isValidMasterProduct(incoming())
@@ -248,7 +459,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'category', 'code', 'defaultThickness', 'defaultWidth',
-          'defaultLength', 'rawMaterialCostPerM3', 'overheadPercentage',
+          'defaultLength', 'lengthUnit', 'rawMaterialCostPerM3', 'overheadPercentage',
           'marginPercentage', 'unit', 'description', 'updatedAt'
         ]);
       allow delete: if isValidId(productId) && (isOwner(existing().ownerId) || isAdmin());
@@ -257,7 +468,7 @@ service cloud.firestore {
     // Inventory
     match /inventory/{itemId} {
       allow get: if isValidId(itemId) && (isOwner(existing().ownerId) || isAdmin());
-      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
       allow create: if isVerified()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
@@ -283,7 +494,7 @@ service cloud.firestore {
     // Projects (Contains client PII: restricted strictly to owner or admin)
     match /projects/{projectId} {
       allow get: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
-      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
       allow create: if isVerified()
         && isValidId(projectId)
         && isValidProject(incoming())
@@ -316,7 +527,8 @@ service cloud.firestore {
             'quotationStatus', 'purchaseOrderStatus', 'purchasedMaterials',
             'fabricationStatus', 'fabricationProgress', 'supervisorName',
             'installationStatus', 'installationDate', 'installationNotes',
-            'termyns', 'arStatus', 'totalAR', 'paidAR', 'updatedAt'
+            'technicalDataSource', 'lineItems', 'adendumNotes', 'adendumAmount',
+            'finalNetProfit', 'termyns', 'arStatus', 'totalAR', 'paidAR', 'updatedAt'
           ])
         );
       allow delete: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
@@ -325,7 +537,7 @@ service cloud.firestore {
     // Daily Reports (Linked via projectId to an existing owned Project)
     match /daily_reports/{reportId} {
       allow get: if isValidId(reportId) && (isOwner(existing().ownerId) || isAdmin());
-      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
       allow create: if isVerified()
         && isValidId(reportId)
         && isValidDailyReport(incoming())

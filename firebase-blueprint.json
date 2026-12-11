@@ -51,7 +51,8 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Kusen", "Jendela", "Pintu", "Interior", "Wall Moulding"]
+          "minLength": 1,
+          "maxLength": 80
         },
         "code": {
           "type": "string",
@@ -67,6 +68,10 @@
         "defaultLength": {
           "type": "number"
         },
+        "lengthUnit": {
+          "type": "string",
+          "enum": ["cm"]
+        },
         "rawMaterialCostPerM3": {
           "type": "number"
         },
@@ -78,7 +83,7 @@
         },
         "unit": {
           "type": "string",
-          "enum": ["m1", "m2", "unit", "set"]
+          "enum": ["m1", "m2", "m3", "unit", "set"]
         },
         "description": {
           "type": "string",
@@ -219,7 +224,7 @@
         },
         "currentStage": {
           "type": "string",
-          "enum": ["permintaan", "hpp", "rab_penawaran", "belanja", "fabrikasi", "pemasangan", "piutang"]
+          "enum": ["hpp_penawaran", "dp_belanja", "produksi", "instalasi_adendum", "pelunasan_tutup_buku"]
         },
         "startDate": {
           "type": "string",
@@ -235,7 +240,14 @@
         },
         "requestType": {
           "type": "string",
-          "enum": ["Kusen", "Jendela", "Interior", "Paket Lengkap"]
+          "enum": ["Kusen & Pintu", "Interior", "Paket Lengkap", "Kusen", "Jendela"]
+        },
+        "technicalDataSource": {
+          "type": "string",
+          "enum": ["Gambar Kerja Klien", "Hasil Survei Lapangan"]
+        },
+        "lineItems": {
+          "type": "array"
         },
         "bomItems": {
           "type": "array"
@@ -309,6 +321,13 @@
           "type": "string",
           "maxLength": 2000
         },
+        "adendumNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "adendumAmount": {
+          "type": "number"
+        },
         "termyns": {
           "type": "array"
         },
@@ -320,6 +339,9 @@
           "type": "number"
         },
         "paidAR": {
+          "type": "number"
+        },
+        "finalNetProfit": {
           "type": "number"
         },
         "createdDate": {
@@ -436,12 +458,316 @@
         "progressPercentage",
         "createdAt"
       ]
+    },
+    "ProductCategory": {
+      "title": "ProductCategory",
+      "description": "Custom product/work categories and sub-variants for Master Kategori Pekerjaan",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "subVariants": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "description", "createdAt", "updatedAt"]
+    },
+    "MaterialRate": {
+      "title": "MaterialRate",
+      "description": "Master Jenis Kayu & Komponen Pendukung (Upah, Finishing, Aksesoris, Transportasi)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "group": {
+          "type": "string",
+          "enum": ["kayu_solid", "upah_kerja", "finishing", "aksesoris", "transportasi"]
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["m3", "m1", "m2", "unit", "set", "pcs", "liter", "kg", "lembar", "kaleng", "trip"]
+        },
+        "pricePerUnit": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "code",
+        "name",
+        "group",
+        "unit",
+        "pricePerUnit",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HppRecipe": {
+      "title": "HppRecipe",
+      "description": "Automatic wood cubic to m1/m2/unit HPP conversion recipe",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subVariantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sellingUnit": {
+          "type": "string",
+          "enum": ["m1", "m2", "unit"]
+        },
+        "thicknessCm": {
+          "type": "number"
+        },
+        "widthCm": {
+          "type": "number"
+        },
+        "lengthCmPerSellingUnit": {
+          "type": "number"
+        },
+        "woodCoefficient": {
+          "type": "number"
+        },
+        "wastePct": {
+          "type": "number"
+        },
+        "defaultWoodMaterialId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "supportingComponents": {
+          "type": "array"
+        },
+        "laborComponents": {
+          "type": "array"
+        },
+        "transportCostPerUnit": {
+          "type": "number"
+        },
+        "targetMarginPct": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "code",
+        "name",
+        "categoryName",
+        "subVariantName",
+        "sellingUnit",
+        "thicknessCm",
+        "widthCm",
+        "lengthCmPerSellingUnit",
+        "woodCoefficient",
+        "wastePct",
+        "defaultWoodMaterialId",
+        "supportingComponents",
+        "laborComponents",
+        "transportCostPerUnit",
+        "targetMarginPct",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Workshop, installation, design, and admin employee record owned by workspace user",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "position": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "enum": ["Workshop", "Lapangan & Pemasangan", "Desain & Estimasi", "Keuangan & Admin"]
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "dailyWage": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Cuti", "Nonaktif"]
+        },
+        "joinDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "code",
+        "name",
+        "position",
+        "department",
+        "phone",
+        "email",
+        "dailyWage",
+        "status",
+        "joinDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private user profile documents keyed by Firebase Auth UID"
+    },
+    "/material_rates/{rateId}": {
+      "schema": { "$ref": "#/entities/MaterialRate" },
+      "description": "Wood prices, labor rates, finishing, accessories, and transport rates owned by workspace user"
+    },
+    "/product_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ProductCategory" },
+      "description": "Custom work categories and sub-variants owned by workspace user"
+    },
+    "/hpp_recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/HppRecipe" },
+      "description": "Automatic wood cubic to m1/m2/unit HPP conversion recipes owned by workspace user"
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employee master records with PII strictly restricted to owner or admin"
     },
     "/master_products/{productId}": {
       "schema": { "$ref": "#/entities/MasterProduct" },

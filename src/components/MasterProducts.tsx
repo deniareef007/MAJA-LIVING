@@ -1,450 +1,677 @@
-import React, { useState } from 'react';
-import { MasterProduct } from '../types';
-import { formatIDR, calculateCubicMeters, calculateLinearMeterPrice } from '../utils/formatters';
-import { Layers, Plus, Calculator, Edit3, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { MasterProduct, ProductCategory } from '../types';
+import { calculateCubicMeters, formatIDR } from '../utils/formatters';
+import { Calculator, Edit3, FolderPlus, Layers, Plus, Tags, Trash2, X } from 'lucide-react';
 
 interface MasterProductsProps {
   products: MasterProduct[];
-  onAddProduct: (product: MasterProduct) => void;
-  onUpdateProduct: (product: MasterProduct) => void;
-  onDeleteProduct: (id: string) => void;
+  categories: ProductCategory[];
+  onAddProduct: (product: MasterProduct) => void | Promise<void>;
+  onUpdateProduct: (product: MasterProduct) => void | Promise<void>;
+  onDeleteProduct: (id: string) => void | Promise<void>;
+  onAddCategory: (category: ProductCategory) => void | Promise<void>;
+  onDeleteCategory: (id: string) => void | Promise<void>;
 }
+
+const UNIT_LABELS: Record<MasterProduct['unit'], string> = {
+  m3: 'm³ (Meter Kubik)',
+  m1: 'm1 (Meter Lari)',
+  m2: 'm² (Meter Persegi)',
+  unit: 'Unit',
+  set: 'Set',
+};
 
 export const MasterProducts: React.FC<MasterProductsProps> = ({
   products,
+  categories,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
+  onAddCategory,
+  onDeleteCategory,
 }) => {
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
+
+  // Product modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<MasterProduct | null>(null);
 
-  // Form state
+  // Category (Nama Produk) management modal state
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
+
+  // Inline quick add category inside Product Modal
+  const [inlineAddCatOpen, setInlineAddCatOpen] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
+
+  // Form states for Master Produk (Jenis Kayu / Bahan Baku)
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<'Kusen' | 'Jendela' | 'Pintu' | 'Interior' | 'Wall Moulding'>('Kusen');
   const [code, setCode] = useState('');
-  const [thickness, setThickness] = useState(6);
-  const [width, setWidth] = useState(15);
-  const [length, setLength] = useState(2.4);
-  const [rawCostPerM3, setRawCostPerM3] = useState(14500000);
-  const [overheadPct, setOverheadPct] = useState(15);
-  const [marginPct, setMarginPct] = useState(35);
-  const [unit, setUnit] = useState<'m1' | 'm2' | 'unit' | 'set'>('m1');
+  const [category, setCategory] = useState<string>('Kusen');
+  const [defaultThickness, setDefaultThickness] = useState(6);
+  const [defaultWidth, setDefaultWidth] = useState(15);
+  const [defaultLength, setDefaultLength] = useState(240); // cm
+  const [rawMaterialCostPerM3, setRawMaterialCostPerM3] = useState(14500000);
+  const [unit, setUnit] = useState<MasterProduct['unit']>('m3');
   const [description, setDescription] = useState('');
 
-  // Interactive Calculator State
+  // Interactive Wood Cubic Calculator States (all dimensions in cm)
   const [calcThickness, setCalcThickness] = useState(6);
   const [calcWidth, setCalcWidth] = useState(15);
-  const [calcLength, setCalcLength] = useState(2.4);
-  const [calcQty, setCalcQty] = useState(10);
+  const [calcLength, setCalcLength] = useState(240);
+  const [calcQty, setCalcQty] = useState(1);
   const [calcHppM3, setCalcHppM3] = useState(14500000);
-  const [calcOverhead, setCalcOverhead] = useState(15);
-  const [calcMargin, setCalcMargin] = useState(35);
-  const [calcLinearMeters, setCalcLinearMeters] = useState(24);
+
+  const availableCategoryNames = useMemo(() => {
+    const names = categories.map((c) => c.name);
+    for (const prod of products) {
+      if (prod.category && !names.some((n) => n.toLowerCase() === prod.category.toLowerCase())) {
+        names.push(prod.category);
+      }
+    }
+    if (names.length === 0) {
+      return ['Kusen', 'Jendela', 'Pintu', 'Interior', 'Wall Moulding'];
+    }
+    return names;
+  }, [categories, products]);
+
+  const productCountByCategory = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const prod of products) {
+      counts[prod.category] = (counts[prod.category] || 0) + 1;
+    }
+    return counts;
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    if (selectedCategoryFilter === 'ALL') return products;
+    return products.filter(
+      (p) => p.category.toLowerCase() === selectedCategoryFilter.toLowerCase()
+    );
+  }, [products, selectedCategoryFilter]);
 
   const handleOpenModal = (product?: MasterProduct) => {
+    setInlineAddCatOpen(false);
+    setInlineCatName('');
+
     if (product) {
       setEditingProduct(product);
       setName(product.name);
-      setCategory(product.category);
       setCode(product.code);
-      setThickness(product.defaultThickness);
-      setWidth(product.defaultWidth);
-      setLength(product.defaultLength);
-      setRawCostPerM3(product.rawMaterialCostPerM3);
-      setOverheadPct(product.overheadPercentage);
-      setMarginPct(product.marginPercentage);
+      setCategory(product.category || availableCategoryNames[0] || 'Kusen');
+      setDefaultThickness(product.defaultThickness);
+      setDefaultWidth(product.defaultWidth);
+      setDefaultLength(product.defaultLength);
+      setRawMaterialCostPerM3(product.rawMaterialCostPerM3);
       setUnit(product.unit);
       setDescription(product.description);
     } else {
       setEditingProduct(null);
       setName('');
-      setCategory('Kusen');
-      setCode(`MAJA-${Math.floor(100 + Math.random() * 900)}`);
-      setThickness(6);
-      setWidth(15);
-      setLength(2.4);
-      setRawCostPerM3(14500000);
-      setOverheadPct(15);
-      setMarginPct(35);
-      setUnit('m1');
+      setCode(`KY-${String(products.length + 1).padStart(3, '0')}`);
+      setCategory(
+        selectedCategoryFilter !== 'ALL'
+          ? selectedCategoryFilter
+          : availableCategoryNames[0] || 'Kusen'
+      );
+      setDefaultThickness(6);
+      setDefaultWidth(15);
+      setDefaultLength(240);
+      setRawMaterialCostPerM3(14500000);
+      setUnit('m3');
       setDescription('');
     }
     setIsModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const productData: MasterProduct = {
       id: editingProduct ? editingProduct.id : `mp-${Date.now()}`,
-      name,
-      category,
-      code,
-      defaultThickness: Number(thickness),
-      defaultWidth: Number(width),
-      defaultLength: Number(length),
-      rawMaterialCostPerM3: Number(rawCostPerM3),
-      overheadPercentage: Number(overheadPct),
-      marginPercentage: Number(marginPct),
+      name: name.trim(),
+      code: code.trim(),
+      category: category.trim() || availableCategoryNames[0] || 'Kusen',
+      defaultThickness: Number(defaultThickness),
+      defaultWidth: Number(defaultWidth),
+      defaultLength: Number(defaultLength),
+      lengthUnit: 'cm',
+      rawMaterialCostPerM3: Number(rawMaterialCostPerM3),
+      overheadPercentage: 0,
+      marginPercentage: 0,
       unit,
-      description,
+      description: description.trim(),
     };
 
     if (editingProduct) {
-      onUpdateProduct(productData);
+      await onUpdateProduct(productData);
     } else {
-      onAddProduct(productData);
+      await onAddProduct(productData);
     }
     setIsModalOpen(false);
   };
 
-  // Calculator live results
-  const volM3 = calculateCubicMeters(calcThickness, calcWidth, calcLength, calcQty);
-  const pricingResult = calculateLinearMeterPrice(volM3, calcHppM3, calcOverhead, calcMargin, calcLinearMeters);
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      setCategoryError('Nama produk wajib diisi.');
+      return;
+    }
+    const isDuplicate = availableCategoryNames.some(
+      (c) => c.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (isDuplicate) {
+      setCategoryError(`Nama produk "${trimmed}" sudah ada.`);
+      return;
+    }
+
+    await onAddCategory({
+      id: `cat-${Date.now()}`,
+      name: trimmed,
+      description: newCategoryDesc.trim(),
+    });
+    setNewCategoryName('');
+    setNewCategoryDesc('');
+    setCategoryError(null);
+  };
+
+  const handleInlineAddCategory = async () => {
+    const trimmed = inlineCatName.trim();
+    if (!trimmed) return;
+    const existing = availableCategoryNames.find(
+      (c) => c.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) {
+      setCategory(existing);
+      setInlineAddCatOpen(false);
+      setInlineCatName('');
+      return;
+    }
+    await onAddCategory({
+      id: `cat-${Date.now()}`,
+      name: trimmed,
+      description: '',
+    });
+    setCategory(trimmed);
+    setInlineAddCatOpen(false);
+    setInlineCatName('');
+  };
+
+  const handleDeleteCategoryClick = async (cat: ProductCategory) => {
+    const usedCount = products.filter(
+      (p) => p.category.toLowerCase() === cat.name.toLowerCase()
+    ).length;
+
+    if (usedCount > 0) {
+      setCategoryError(
+        `Nama produk "${cat.name}" masih digunakan oleh ${usedCount} item bahan. Pindahkan atau hapus bahannya terlebih dahulu.`
+      );
+      setConfirmDeleteCatId(null);
+      return;
+    }
+
+    await onDeleteCategory(cat.id);
+    if (selectedCategoryFilter.toLowerCase() === cat.name.toLowerCase()) {
+      setSelectedCategoryFilter('ALL');
+    }
+    setConfirmDeleteCatId(null);
+    setCategoryError(null);
+  };
+
+  const calcLengthM = calcLength / 100;
+  const volM3 = calculateCubicMeters(calcThickness, calcWidth, calcLengthM, calcQty);
+  const totalMaterialHpp = volM3 * calcHppM3;
+  const calcLinearMeters = calcLengthM * calcQty;
+  const materialHppPerM1 = calcLinearMeters > 0 ? totalMaterialHpp / calcLinearMeters : 0;
 
   return (
-    <div className="space-y-8 pb-12">
-      
-      {/* Header & Description */}
+    <div className="space-y-6 pb-12">
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
         <div>
           <div className="flex items-center space-x-2">
             <Layers className="w-6 h-6 text-blue-600" />
-            <h1 className="text-2xl font-bold text-slate-900">Master Produk & Konversi Kubikasi</h1>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Master Produk & Standar Jenis Kayu
+            </h1>
           </div>
           <p className="text-slate-500 text-sm mt-1">
-            Katalog produk kusen, jendela, dan interior dengan fitur konversi otomatis Meter Lari (m') ke Kubikasi (m³) dan harga jual per Meter Lari.
+            Kelola katalog jenis kayu, nama produk, satuan (termasuk meter kubik m³), ukuran bahan baku (cm), dan HPP bahan.
           </p>
         </div>
-        <button
-          onClick={() => handleOpenModal()}
-          className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-medium text-sm transition-all flex items-center justify-center space-x-2 shadow-md shadow-blue-600/20 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Master Produk</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setCategoryError(null);
+              setIsCategoryModalOpen(true);
+            }}
+            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl font-medium text-sm transition-all flex items-center space-x-2 border border-slate-200 cursor-pointer"
+          >
+            <Tags className="w-4 h-4 text-blue-600" />
+            <span>Tambah / Hapus Nama Produk</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenModal()}
+            className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-medium text-sm transition-all flex items-center space-x-2 shadow-md shadow-blue-600/20 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>+ Jenis Kayu / Bahan Baru</span>
+          </button>
+        </div>
       </div>
 
-      {/* Interactive Live Conversion Calculator */}
-      <div className="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-8 rounded-2xl shadow-xl border border-blue-900/50">
-        <div className="flex items-center space-x-2 mb-6">
-          <Calculator className="w-6 h-6 text-sky-400" />
-          <h2 className="text-xl font-bold text-white">Kalkulator Konversi Kilat (Meter Lari ke Kubikasi & Harga Jual)</h2>
+      {/* Nama Produk Filter Tabs */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div className="flex items-center justify-between mb-2.5">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Filter Nama Produk
+          </span>
+          <span className="text-xs text-slate-400">
+            {availableCategoryNames.length} nama produk terdaftar
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCategoryFilter('ALL')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              selectedCategoryFilter === 'ALL'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Semua Produk ({products.length})
+          </button>
+          {availableCategoryNames.map((catName) => {
+            const count = productCountByCategory[catName] || 0;
+            const active = selectedCategoryFilter.toLowerCase() === catName.toLowerCase();
+            return (
+              <button
+                key={catName}
+                type="button"
+                onClick={() => setSelectedCategoryFilter(catName)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center space-x-1.5 ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700'
+                }`}
+              >
+                <span>{catName}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] ${
+                    active ? 'bg-blue-500 text-white' : 'bg-white text-slate-500'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Interactive Cubic Calculator Widget */}
+      <div className="bg-gradient-to-br from-slate-900 to-blue-950 rounded-2xl p-6 text-white shadow-xl border border-blue-900/50">
+        <div className="flex items-center space-x-2 mb-4 border-b border-blue-800/40 pb-3">
+          <Calculator className="w-5 h-5 text-sky-400" />
+          <h2 className="text-base font-bold text-white">
+            Simulasi Kalkulator Kubikasi & HPP Bahan Baku Kayu
+          </h2>
+          <span className="text-xs bg-sky-500/20 text-sky-300 px-2.5 py-0.5 rounded-full ml-auto font-mono">
+            Rumus: (T × L × P/100 × Qty) ÷ 10.000
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
-          {/* Input Controls */}
-          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Tebal (cm)</label>
+              <label className="block text-[11px] text-slate-400 mb-1">Tebal (cm)</label>
               <input
                 type="number"
-                step="0.1"
+                step="0.5"
                 value={calcThickness}
                 onChange={(e) => setCalcThickness(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Lebar (cm)</label>
+              <label className="block text-[11px] text-slate-400 mb-1">Lebar (cm)</label>
               <input
                 type="number"
-                step="0.1"
+                step="0.5"
                 value={calcWidth}
                 onChange={(e) => setCalcWidth(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Panjang (m)</label>
+              <label className="block text-[11px] text-slate-400 mb-1">Panjang (cm)</label>
               <input
                 type="number"
-                step="0.1"
+                step="1"
                 value={calcLength}
                 onChange={(e) => setCalcLength(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Jumlah Batang</label>
+              <label className="block text-[11px] text-slate-400 mb-1">Qty Batang</label>
               <input
                 type="number"
+                min="1"
                 value={calcQty}
-                onChange={(e) => setCalcQty(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
+                onChange={(e) => setCalcQty(Math.max(1, Number(e.target.value)))}
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">HPP Kayu / m³ (IDR)</label>
+              <label className="block text-[11px] text-slate-400 mb-1">HPP Bahan / m³</label>
               <input
                 type="number"
                 step="100000"
                 value={calcHppM3}
                 onChange={(e) => setCalcHppM3(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Total Meter Lari (m')</label>
-              <input
-                type="number"
-                value={calcLinearMeters}
-                onChange={(e) => setCalcLinearMeters(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Overhead (%)</label>
-              <input
-                type="number"
-                value={calcOverhead}
-                onChange={(e) => setCalcOverhead(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Margin Keuntungan (%)</label>
-              <input
-                type="number"
-                value={calcMargin}
-                onChange={(e) => setCalcMargin(Number(e.target.value))}
-                className="w-full bg-slate-800/80 border border-blue-900/60 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-sky-400"
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-sky-400"
               />
             </div>
           </div>
 
-          {/* Results Summary Box */}
-          <div className="bg-slate-950/70 border border-blue-900/50 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="lg:col-span-5 bg-slate-950/60 rounded-xl p-4 border border-white/10 grid grid-cols-3 gap-3 text-center">
             <div>
-              <span className="text-xs font-medium uppercase tracking-wider text-sky-400">Hasil Konversi & Kalkulasi</span>
-              <div className="mt-3 space-y-3">
-                <div>
-                  <p className="text-xs text-slate-400">Volume Kubikasi (m³):</p>
-                  <p className="text-xl font-mono font-bold text-white">{volM3.toFixed(4)} m³</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-400">Total HPP Produksi:</p>
-                  <p className="text-lg font-mono font-semibold text-slate-200">{formatIDR(pricingResult.hppTotal)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-400">Total Harga Jual (RAB):</p>
-                  <p className="text-lg font-mono font-semibold text-sky-300">{formatIDR(pricingResult.sellingTotal)}</p>
-                </div>
-              </div>
+              <p className="text-[11px] text-slate-400">Volume Kubikasi</p>
+              <p className="text-lg font-bold font-mono text-sky-400">{volM3.toFixed(4)} m³</p>
             </div>
-
-            <div className="pt-4 bg-blue-900/30 p-3.5 rounded-xl border border-sky-400/25">
-              <p className="text-xs text-sky-300 font-medium">Harga Jual Akhir per Meter Lari (m'):</p>
-              <p className="text-2xl font-bold font-mono text-sky-400 mt-1">{formatIDR(pricingResult.pricePerM1)} / m'</p>
+            <div>
+              <p className="text-[11px] text-slate-400">HPP Bahan Total</p>
+              <p className="text-base font-bold font-mono text-white">
+                {formatIDR(totalMaterialHpp)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-slate-400">HPP Bahan / m1</p>
+              <p className="text-base font-bold font-mono text-emerald-400">
+                {formatIDR(materialHppPerM1)}
+              </p>
             </div>
           </div>
-
         </div>
       </div>
 
-      {/* Master Product List */}
+      {/* Product List Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">Daftar Katalog Master Produk</h2>
-          <span className="text-xs text-slate-500 font-medium">Total {products.length} Produk</span>
-        </div>
-
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-slate-600 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
-                <th className="py-4 px-6">Kode & Nama Produk</th>
-                <th className="py-4 px-6">Kategori</th>
-                <th className="py-4 px-6">Dimensi Standar</th>
-                <th className="py-4 px-6">HPP Material / m³</th>
-                <th className="py-4 px-6">Est. Harga Jual / m'</th>
-                <th className="py-4 px-6 text-right">Aksi</th>
+                <th className="py-4 px-5">Kode</th>
+                <th className="py-4 px-5">Jenis Kayu / Bahan Baku & Nama Produk</th>
+                <th className="py-4 px-5">Ukuran Bahan Baku (T × L × P cm)</th>
+                <th className="py-4 px-5 text-center">Satuan</th>
+                <th className="py-4 px-5 text-right">HPP Bahan / m³</th>
+                <th className="py-4 px-5 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {products.map((item) => {
-                const itemVol = calculateCubicMeters(item.defaultThickness, item.defaultWidth, item.defaultLength, 1);
-                const pricing = calculateLinearMeterPrice(itemVol, item.rawMaterialCostPerM3, item.overheadPercentage, item.marginPercentage, 1);
-                return (
-                  <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900">{item.name}</div>
-                      <div className="text-xs font-mono text-blue-600">{item.code}</div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className="bg-blue-50 text-blue-700 border border-blue-100 text-xs px-2.5 py-1 rounded-full font-medium">
-                        {item.category}
+              {filteredProducts.map((prod) => (
+                <tr key={prod.id} className="hover:bg-blue-50/40 transition-colors">
+                  <td className="py-4 px-5 font-mono text-xs font-bold text-blue-700">
+                    {prod.code}
+                  </td>
+                  <td className="py-4 px-5">
+                    <div className="font-bold text-slate-900">{prod.name}</div>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                        {prod.category}
                       </span>
-                    </td>
-                    <td className="py-4 px-6 font-mono text-xs text-slate-600">
-                      {item.defaultThickness}cm × {item.defaultWidth}cm × {item.defaultLength}m
-                    </td>
-                    <td className="py-4 px-6 font-mono text-slate-900">
-                      {formatIDR(item.rawMaterialCostPerM3)}
-                    </td>
-                    <td className="py-4 px-6 font-mono font-bold text-blue-700">
-                      {formatIDR(pricing.pricePerM1)}
-                    </td>
-                    <td className="py-4 px-6 text-right space-x-2">
-                      <button
-                        onClick={() => handleOpenModal(item)}
-                        className="p-2 text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
-                        title="Edit Produk"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => onDeleteProduct(item.id)}
-                        className="p-2 text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
-                        title="Hapus Produk"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                      {prod.description && (
+                        <span className="text-xs text-slate-500">{prod.description}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-4 px-5 font-mono text-xs text-slate-700">
+                    {prod.defaultThickness} × {prod.defaultWidth} × {prod.defaultLength} cm
+                  </td>
+                  <td className="py-4 px-5 text-center">
+                    <span className="inline-block bg-slate-100 text-slate-700 font-mono font-semibold text-xs px-2.5 py-1 rounded-lg">
+                      {prod.unit === 'm3' ? 'm³' : prod.unit === 'm2' ? 'm²' : prod.unit}
+                    </span>
+                  </td>
+                  <td className="py-4 px-5 text-right font-mono font-bold text-slate-900">
+                    {formatIDR(prod.rawMaterialCostPerM3)}
+                  </td>
+                  <td className="py-4 px-5 text-right space-x-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenModal(prod)}
+                      className="p-2 text-slate-500 hover:text-blue-600 cursor-pointer"
+                      title="Edit Jenis Kayu / Bahan"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteProduct(prod.id)}
+                      className="p-2 text-slate-500 hover:text-rose-600 cursor-pointer"
+                      title="Hapus"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {filteredProducts.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-sm text-slate-400">
+                    Belum ada jenis kayu pada nama produk "{selectedCategoryFilter}".
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Add/Edit Modal */}
+      {/* Add/Edit Master Product Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8">
-            <h3 className="text-xl font-bold text-slate-900 mb-4">
-              {editingProduct ? 'Edit Master Produk' : 'Tambah Master Produk Baru'}
-            </h3>
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 my-8">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-lg font-bold text-slate-900">
+                {editingProduct ? 'Edit Jenis Kayu / Bahan Baku' : 'Tambah Jenis Kayu / Bahan Baku'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Produk</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
-                    placeholder="Contoh: Kusen Jati Perhutani"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Kode Produk</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Kode Bahan
+                  </label>
                   <input
                     type="text"
                     required
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-600"
+                    placeholder="KY-JTI-01"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Jenis Kayu / Bahan Baku
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                    placeholder="cth: Kayu Jati Perhutani Grade A (Oven)"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Nama Produk
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setInlineAddCatOpen((v) => !v)}
+                      className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center space-x-1 cursor-pointer"
+                    >
+                      <FolderPlus className="w-3 h-3" />
+                      <span>+ Produk Baru</span>
+                    </button>
+                  </div>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-600"
                   >
-                    <option value="Kusen">Kusen</option>
-                    <option value="Jendela">Jendela</option>
-                    <option value="Pintu">Pintu</option>
-                    <option value="Interior">Interior</option>
-                    <option value="Wall Moulding">Wall Moulding</option>
+                    {availableCategoryNames.map((catName) => (
+                      <option key={catName} value={catName}>
+                        {catName}
+                      </option>
+                    ))}
                   </select>
+
+                  {inlineAddCatOpen && (
+                    <div className="mt-2 flex gap-1.5">
+                      <input
+                        type="text"
+                        value={inlineCatName}
+                        onChange={(e) => setInlineCatName(e.target.value)}
+                        placeholder="Nama produk baru..."
+                        className="flex-1 border border-blue-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleInlineAddCategory}
+                        className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      >
+                        Simpan
+                      </button>
+                    </div>
+                  )}
                 </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Satuan</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Satuan
+                  </label>
                   <select
                     value={unit}
-                    onChange={(e) => setUnit(e.target.value as any)}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
+                    onChange={(e) => setUnit(e.target.value as MasterProduct['unit'])}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-600"
                   >
-                    <option value="m1">Meter Lari (m')</option>
-                    <option value="m2">Meter Persegi (m²)</option>
-                    <option value="unit">Unit</option>
-                    <option value="set">Set</option>
+                    {Object.entries(UNIT_LABELS).map(([val, label]) => (
+                      <option key={val} value={val}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">HPP Bahan / m³</label>
-                  <input
-                    type="number"
-                    required
-                    value={rawCostPerM3}
-                    onChange={(e) => setRawCostPerM3(Number(e.target.value))}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Tebal (cm)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={thickness}
-                    onChange={(e) => setThickness(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Lebar (cm)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={width}
-                    onChange={(e) => setWidth(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Panjang (m)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={length}
-                    onChange={(e) => setLength(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Overhead (%)</label>
-                  <input
-                    type="number"
-                    value={overheadPct}
-                    onChange={(e) => setOverheadPct(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Margin (%)</label>
-                  <input
-                    type="number"
-                    value={marginPct}
-                    onChange={(e) => setMarginPct(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                  />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Produk</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Harga / HPP Bahan per m³ (Rp)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="50000"
+                  required
+                  value={rawMaterialCostPerM3}
+                  onChange={(e) => setRawMaterialCostPerM3(Number(e.target.value))}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-blue-600"
+                />
+              </div>
+
+              {/* Raw Material Dimensions in cm */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800">
+                    Ukuran Bahan Baku (cm)
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Dimensi bahan baku kayu/papan standar (bukan ukuran gambar jadi).
+                  </p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Tebal (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={defaultThickness}
+                      onChange={(e) => setDefaultThickness(Number(e.target.value))}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Lebar (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      value={defaultWidth}
+                      onChange={(e) => setDefaultWidth(Number(e.target.value))}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Panjang (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={defaultLength}
+                      onChange={(e) => setDefaultLength(Number(e.target.value))}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Keterangan / Catatan Material
+                </label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Catatan kadar air, grade kayu, atau kegunaan standar..."
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
                 />
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-slate-100">
+              <div className="flex justify-end space-x-3 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
@@ -456,7 +683,7 @@ export const MasterProducts: React.FC<MasterProductsProps> = ({
                   type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium shadow-md cursor-pointer"
                 >
-                  Simpan Produk
+                  {editingProduct ? 'Simpan Perubahan' : 'Simpan Bahan Baku'}
                 </button>
               </div>
             </form>
@@ -464,6 +691,106 @@ export const MasterProducts: React.FC<MasterProductsProps> = ({
         </div>
       )}
 
+      {/* Manage Product Categories (Nama Produk) Modal */}
+      {isCategoryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center space-x-2">
+                <Tags className="w-5 h-5 text-blue-600" />
+                <h3 className="text-lg font-bold text-slate-900">Kelola Nama Produk</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {categoryError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl">
+                {categoryError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateCategory} className="space-y-2.5">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="Nama produk baru (cth: Partisi, Trap Tangga)"
+                  className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-600"
+                />
+                <button
+                  type="submit"
+                  className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Tambah
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newCategoryDesc}
+                onChange={(e) => setNewCategoryDesc(e.target.value)}
+                placeholder="Deskripsi singkat (opsional)"
+                className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-600"
+              />
+            </form>
+
+            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+              {categories.map((cat) => {
+                const count = productCountByCategory[cat.name] || 0;
+                return (
+                  <div key={cat.id} className="p-3 flex items-center justify-between text-xs">
+                    <div>
+                      <div className="font-bold text-slate-800 flex items-center space-x-2">
+                        <span>{cat.name}</span>
+                        <span className="text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">
+                          {count} item
+                        </span>
+                      </div>
+                      {cat.description && (
+                        <div className="text-slate-500 mt-0.5">{cat.description}</div>
+                      )}
+                    </div>
+
+                    {confirmDeleteCatId === cat.id ? (
+                      <div className="flex items-center space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategoryClick(cat)}
+                          className="bg-rose-600 text-white px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCatId(null)}
+                          className="bg-slate-200 text-slate-700 px-2 py-1 rounded-lg cursor-pointer"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteCatId(cat.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        title="Hapus Nama Produk"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

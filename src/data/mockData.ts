@@ -1,61 +1,749 @@
-import { MasterProduct, InventoryItem, Project, DailyReport } from '../types';
+import {
+  MasterProduct,
+  InventoryItem,
+  Project,
+  DailyReport,
+  ProductCategory,
+  Employee,
+  MaterialRateItem,
+  HppRecipe,
+} from '../types';
+
+export const initialMaterialRates: MaterialRateItem[] = [
+  // 10 Jenis Kayu Solid (basis m3)
+  {
+    id: 'mr-wood-1',
+    code: 'KY-JT1',
+    name: 'Jati Jateng KW 1',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 22000000,
+    notes: 'Kayu Jati Jawa Tengah grade utama oven kering untuk kusen, pintu, dan trap premium.'
+  },
+  {
+    id: 'mr-wood-2',
+    code: 'KY-JT2',
+    name: 'Jati Jateng KW 2',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 18000000,
+    notes: 'Kayu Jati Jawa Tengah kualitas 2 oven kering untuk pintu utama & interior.'
+  },
+  {
+    id: 'mr-wood-3',
+    code: 'KY-JT3',
+    name: 'Jati Jateng KW 3',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 15000000,
+    notes: 'Kayu Jati Jawa Tengah kualitas 3 ekonomis untuk kusen & list.'
+  },
+  {
+    id: 'mr-wood-4',
+    code: 'KY-JB1',
+    name: 'Jati Jabar KW 1',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 17500000,
+    notes: 'Kayu Jati Jawa Barat kualitas 1 oven untuk kusen & daun pintu.'
+  },
+  {
+    id: 'mr-wood-5',
+    code: 'KY-JB2',
+    name: 'Jati Jabar KW 2',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 14500000,
+    notes: 'Kayu Jati Jawa Barat kualitas 2 untuk kusen & jendela.'
+  },
+  {
+    id: 'mr-wood-6',
+    code: 'KY-JB3',
+    name: 'Jati Jabar KW 3',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 12000000,
+    notes: 'Kayu Jati Jawa Barat kualitas 3 standar workshop.'
+  },
+  {
+    id: 'mr-wood-7',
+    code: 'KY-MRB',
+    name: 'Merbau',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 16500000,
+    notes: 'Kayu Merbau Papua padat tahan cuaca untuk pintu, decking & trap tangga.'
+  },
+  {
+    id: 'mr-wood-8',
+    code: 'KY-KMP',
+    name: 'Kamper Samarinda',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 12500000,
+    notes: 'Kayu Kamper Samarinda oven halus untuk kusen, pintu & profil list.'
+  },
+  {
+    id: 'mr-wood-9',
+    code: 'KY-MRT',
+    name: 'Meranti / Borneo',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 10000000,
+    notes: 'Kayu Meranti / Borneo untuk rangka pintu engineering dan kusen ekonomis.'
+  },
+  {
+    id: 'mr-wood-10',
+    code: 'KY-ULN',
+    name: 'Ulin',
+    group: 'kayu_solid',
+    unit: 'm3',
+    pricePerUnit: 19000000,
+    notes: 'Kayu Ulin Kalimantan ekstra keras tahan air untuk decking outdoor & kisi-kisi.'
+  },
+
+  // Upah Kerja Standar (m3 / m1 / m2 / unit)
+  {
+    id: 'mr-uph-1',
+    code: 'UPH-M3',
+    name: 'Upah Olah & Serut Kayu (Basis m3)',
+    group: 'upah_kerja',
+    unit: 'm3',
+    pricePerUnit: 1800000,
+    notes: 'Upah pembelahan, serut ketam, dan proses dasar kayu per m3.'
+  },
+  {
+    id: 'mr-uph-2',
+    code: 'UPH-KSN',
+    name: 'Upah Fabrikasi Kusen',
+    group: 'upah_kerja',
+    unit: 'm1',
+    pricePerUnit: 45000,
+    notes: 'Upah potong, sambung pasak, sponing, dan rakit kusen per meter lari.'
+  },
+  {
+    id: 'mr-uph-3',
+    code: 'UPH-PNT',
+    name: 'Upah Fabrikasi Daun Pintu',
+    group: 'upah_kerja',
+    unit: 'unit',
+    pricePerUnit: 450000,
+    notes: 'Upah fabrikasi 1 unit daun pintu panel / engineering.'
+  },
+  {
+    id: 'mr-uph-4',
+    code: 'UPH-JND',
+    name: 'Upah Fabrikasi Daun Jendela',
+    group: 'upah_kerja',
+    unit: 'unit',
+    pricePerUnit: 220000,
+    notes: 'Upah fabrikasi 1 unit daun jendela swing / jungkit / sliding.'
+  },
+  {
+    id: 'mr-uph-5',
+    code: 'UPH-M2',
+    name: 'Upah Fabrikasi Decking / Kisi-Kisi',
+    group: 'upah_kerja',
+    unit: 'm2',
+    pricePerUnit: 125000,
+    notes: 'Upah profil anti-slip, alur & perakitan per m2 / m1.'
+  },
+  {
+    id: 'mr-uph-6',
+    code: 'UPH-TRP',
+    name: 'Upah Fabrikasi Trap Tangga & Handrailing',
+    group: 'upah_kerja',
+    unit: 'unit',
+    pricePerUnit: 165000,
+    notes: 'Upah laminasi, profil bullnose, dan penyambungan trap/handrailing.'
+  },
+  {
+    id: 'mr-uph-7',
+    code: 'UPH-FIN-M1',
+    name: 'Upah Finishing Semprot per m1',
+    group: 'upah_kerja',
+    unit: 'm1',
+    pricePerUnit: 35000,
+    notes: 'Upah amplas, woodfiller, sanding sealer & topcoat PU/Melamic per m1.'
+  },
+  {
+    id: 'mr-uph-8',
+    code: 'UPH-FIN-M2',
+    name: 'Upah Finishing Semprot per m2 / Unit',
+    group: 'upah_kerja',
+    unit: 'm2',
+    pricePerUnit: 135000,
+    notes: 'Upah finishing semprot PU/Melamic bidang per m2.'
+  },
+
+  // Bahan Finishing
+  {
+    id: 'mr-fin-1',
+    code: 'FIN-WF',
+    name: 'Woodfiller Impra / Propan',
+    group: 'finishing',
+    unit: 'kg',
+    pricePerUnit: 65000,
+    notes: 'Dempul pori-pori kayu jati / merbau sebelum sanding.'
+  },
+  {
+    id: 'mr-fin-2',
+    code: 'FIN-LK',
+    name: 'Lem Korea / Epoksi Kayu',
+    group: 'finishing',
+    unit: 'pcs',
+    pricePerUnit: 12000,
+    notes: 'Perekat sambungan cepat dan pengisi celah halus.'
+  },
+  {
+    id: 'mr-fin-3',
+    code: 'FIN-AMP180',
+    name: 'Amplas 180 / 240 / 400 (Paket Halus)',
+    group: 'finishing',
+    unit: 'lembar',
+    pricePerUnit: 9000,
+    notes: 'Kertas amplas bertahap grit 180, 240, dan 400.'
+  },
+  {
+    id: 'mr-fin-4',
+    code: 'FIN-THN',
+    name: 'Thinner ND / PU High Gloss',
+    group: 'finishing',
+    unit: 'liter',
+    pricePerUnit: 48000,
+    notes: 'Pengencer cat sanding sealer & top coat PU.'
+  },
+  {
+    id: 'mr-fin-5',
+    code: 'FIN-PU',
+    name: 'Sanding Sealer & Top Coat PU',
+    group: 'finishing',
+    unit: 'liter',
+    pricePerUnit: 145000,
+    notes: 'Lapisan dasar sanding sealer dan finishing akhir Polyurethane.'
+  },
+
+  // Aksesoris
+  {
+    id: 'mr-aks-1',
+    code: 'AKS-ENG',
+    name: 'Engsel Pintu Heavy Duty 4"',
+    group: 'aksesoris',
+    unit: 'pcs',
+    pricePerUnit: 45000,
+    notes: 'Engsel stainless ball bearing untuk daun pintu solid.'
+  },
+  {
+    id: 'mr-aks-2',
+    code: 'AKS-KNC',
+    name: 'Body Kunci & Cylinder Solid',
+    group: 'aksesoris',
+    unit: 'set',
+    pricePerUnit: 225000,
+    notes: 'Lockcase mortise + cylinder kuningan anak kunci komputer.'
+  },
+  {
+    id: 'mr-aks-3',
+    code: 'AKS-HND',
+    name: 'Handel Pintu Stainless / Lever',
+    group: 'aksesoris',
+    unit: 'set',
+    pricePerUnit: 185000,
+    notes: 'Sepasang handel pintu modern stainless SUS304.'
+  },
+  {
+    id: 'mr-aks-4',
+    code: 'AKS-CAS',
+    name: 'Friction Stay / Engsel Casement Jendela',
+    group: 'aksesoris',
+    unit: 'set',
+    pricePerUnit: 75000,
+    notes: 'Set engsel swing/jungkit jendela plus grendel.'
+  },
+  {
+    id: 'mr-aks-5',
+    code: 'AKS-TEAK',
+    name: 'Teakwood / Plywood Skin 3-4mm (Pintu Engineering)',
+    group: 'aksesoris',
+    unit: 'lembar',
+    pricePerUnit: 245000,
+    notes: 'Lembar kulit pintu teakwood/plywood 122x244cm.'
+  },
+  {
+    id: 'mr-aks-6',
+    code: 'AKS-SKR',
+    name: 'Skrup, Pasak & Fisher Pemasangan',
+    group: 'aksesoris',
+    unit: 'set',
+    pricePerUnit: 25000,
+    notes: 'Kelengkapan skrup, fisher S8, dan paku tembak.'
+  },
+
+  // Transportasi
+  {
+    id: 'mr-trp-1',
+    code: 'TRP-M1',
+    name: 'Alokasi Transportasi Pengiriman per Satuan',
+    group: 'transportasi',
+    unit: 'unit',
+    pricePerUnit: 8500,
+    notes: 'Estimasi ongkos angkut proporsional workshop ke lokasi proyek.'
+  },
+  {
+    id: 'mr-trp-2',
+    code: 'TRP-TRP',
+    name: 'Transportasi Armada Pickup / Engkel per Trip',
+    group: 'transportasi',
+    unit: 'trip',
+    pricePerUnit: 350000,
+    notes: 'Biaya 1 trip pengiriman area kota.'
+  }
+];
+
+export const initialEmployees: Employee[] = [
+  {
+    id: 'emp-1',
+    code: 'KRY-001',
+    name: 'Pak Made Suardana',
+    position: 'Kepala Workshop & Pengawas Kusen',
+    department: 'Workshop',
+    phone: '081238901122',
+    email: 'made.suardana@majaliving.id',
+    dailyWage: 275000,
+    status: 'Aktif',
+    joinDate: '2023-03-15',
+    notes: 'Spesialis konstruksi kusen pintu utama kayu Jati & Merbau.'
+  },
+  {
+    id: 'emp-2',
+    code: 'KRY-002',
+    name: 'Pak Joko Santoso',
+    position: 'Supervisor Interior & Kabinet',
+    department: 'Workshop',
+    phone: '081399884411',
+    email: 'joko.santoso@majaliving.id',
+    dailyWage: 250000,
+    status: 'Aktif',
+    joinDate: '2023-07-01',
+    notes: 'Ahli finishing HPL, wall moulding klasik, dan kitchen set.'
+  },
+  {
+    id: 'emp-3',
+    code: 'KRY-003',
+    name: 'Pak Budi Hartono',
+    position: 'Koordinator Lapangan & Pemasangan',
+    department: 'Lapangan & Pemasangan',
+    phone: '081776554433',
+    email: 'budi.hartono@majaliving.id',
+    dailyWage: 240000,
+    status: 'Aktif',
+    joinDate: '2024-01-10',
+    notes: 'Menangani survey ukuran lapangan dan serah terima proyek.'
+  },
+  {
+    id: 'emp-4',
+    code: 'KRY-004',
+    name: 'Ibu Rina Kartika',
+    position: 'Estimator RAB & Kontrol Piutang',
+    department: 'Desain & Estimasi',
+    phone: '081290007788',
+    email: 'rina.kartika@majaliving.id',
+    dailyWage: 260000,
+    status: 'Aktif',
+    joinDate: '2024-04-20',
+    notes: 'Menangani kalkulasi HPP kubikasi, surat penawaran, dan termyn klien.'
+  }
+];
+
+export const initialProductCategories: ProductCategory[] = [
+  {
+    id: 'cat-1',
+    name: 'Kusen',
+    description: 'Kusen pintu dan bukaan utama berbahan kayu solid.',
+    subVariants: ['Kusen Standar (6x15 / 6x12)', 'Kusen Klos / Knock Down']
+  },
+  {
+    id: 'cat-2',
+    name: 'Pintu',
+    description: 'Daun pintu utama, pintu kamar, gebluk, dan pintu engineering.',
+    subVariants: [
+      'Pintu Panel Solid',
+      'Pintu Engineering',
+      'Pintu Gebluk / Gebyok',
+      'Pintu Semi Panel (Semi Flush)'
+    ]
+  },
+  {
+    id: 'cat-3',
+    name: 'Jendela',
+    description: 'Daun jendela casement, jungkit awning, sliding dan kaca mati.',
+    subVariants: [
+      'Jendela Swing (Casement)',
+      'Jendela Jungkit (Awning)',
+      'Jendela Sliding / Mati'
+    ]
+  },
+  {
+    id: 'cat-4',
+    name: 'Kisi-Kisi',
+    description: 'Partisi kisi-kisi kayu solid vertikal maupun horizontal.',
+    subVariants: ['Kisi-Kisi Kayu Solid']
+  },
+  {
+    id: 'cat-5',
+    name: 'Decking',
+    description: 'Lantai kayu outdoor tahan cuaca untuk teras, kolam & taman.',
+    subVariants: ['Decking Kayu Outdoor']
+  },
+  {
+    id: 'cat-6',
+    name: 'Trap Tangga',
+    description: 'Papan anak tangga kayu solid laminasi utuh.',
+    subVariants: ['Trap Tangga Kayu Solid']
+  },
+  {
+    id: 'cat-7',
+    name: 'Handrailing',
+    description: 'Pegangan tangan railing tangga profil kayu solid.',
+    subVariants: ['Handrailing Tangga']
+  },
+  {
+    id: 'cat-8',
+    name: 'Profil List',
+    description: 'Architrave penutup celah kusen, plin lantai & list profil.',
+    subVariants: ['Profil List / Architrave']
+  }
+];
+
+export const initialHppRecipes: HppRecipe[] = [
+  {
+    id: 'rsp-1',
+    code: 'RSP-KSN-01',
+    name: 'Kusen Standar (6x15)',
+    categoryName: 'Kusen',
+    subVariantName: 'Kusen Standar (6x15 / 6x12)',
+    sellingUnit: 'm1',
+    thicknessCm: 6,
+    widthCm: 15,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 7,
+    defaultWoodMaterialId: 'mr-wood-6',
+    supportingComponents: [
+      { id: 'sc-1', materialRateId: 'mr-fin-1', materialName: 'Woodfiller Impra / Propan', group: 'finishing', unit: 'kg', qtyPerSellingUnit: 0.05, fallbackUnitPrice: 65000 },
+      { id: 'sc-2', materialRateId: 'mr-fin-3', materialName: 'Amplas 180 / 240 / 400 (Paket Halus)', group: 'finishing', unit: 'lembar', qtyPerSellingUnit: 0.5, fallbackUnitPrice: 9000 },
+      { id: 'sc-3', materialRateId: 'mr-fin-4', materialName: 'Thinner ND / PU High Gloss', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.08, fallbackUnitPrice: 48000 },
+      { id: 'sc-4', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.08, fallbackUnitPrice: 145000 },
+      { id: 'sc-5', materialRateId: 'mr-aks-6', materialName: 'Skrup, Pasak & Fisher Pemasangan', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 0.2, fallbackUnitPrice: 25000 }
+    ],
+    laborComponents: [
+      { id: 'lc-1', materialRateId: 'mr-uph-2', materialName: 'Upah Fabrikasi Kusen', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 1, fallbackUnitPrice: 45000 },
+      { id: 'lc-2', materialRateId: 'mr-uph-7', materialName: 'Upah Finishing Semprot per m1', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 1, fallbackUnitPrice: 35000 }
+    ],
+    transportCostPerUnit: 8500,
+    targetMarginPct: 30,
+    notes: 'Standar kusen 6x15 waste 7% = 0,00963 m3 per meter lari (m1).'
+  },
+  {
+    id: 'rsp-2',
+    code: 'RSP-KSN-02',
+    name: 'Kusen Klos / Knock Down (6x12)',
+    categoryName: 'Kusen',
+    subVariantName: 'Kusen Klos / Knock Down',
+    sellingUnit: 'm1',
+    thicknessCm: 6,
+    widthCm: 12,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 8,
+    defaultWoodMaterialId: 'mr-wood-5',
+    supportingComponents: [
+      { id: 'sc-21', materialRateId: 'mr-fin-1', materialName: 'Woodfiller Impra / Propan', group: 'finishing', unit: 'kg', qtyPerSellingUnit: 0.05, fallbackUnitPrice: 65000 },
+      { id: 'sc-22', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.07, fallbackUnitPrice: 145000 },
+      { id: 'sc-23', materialRateId: 'mr-aks-6', materialName: 'Skrup, Pasak & Fisher Pemasangan', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 0.25, fallbackUnitPrice: 25000 }
+    ],
+    laborComponents: [
+      { id: 'lc-21', materialRateId: 'mr-uph-2', materialName: 'Upah Fabrikasi Kusen', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 1.15, fallbackUnitPrice: 45000 },
+      { id: 'lc-22', materialRateId: 'mr-uph-7', materialName: 'Upah Finishing Semprot per m1', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 1, fallbackUnitPrice: 35000 }
+    ],
+    transportCostPerUnit: 8500,
+    targetMarginPct: 30,
+    notes: 'Kusen klos/architrave terpisah knock-down 6x12 dengan waste 8%.'
+  },
+  {
+    id: 'rsp-3',
+    code: 'RSP-PNT-01',
+    name: 'Pintu Panel Solid (90x210)',
+    categoryName: 'Pintu',
+    subVariantName: 'Pintu Panel Solid',
+    sellingUnit: 'unit',
+    thicknessCm: 4,
+    widthCm: 90,
+    lengthCmPerSellingUnit: 210,
+    woodCoefficient: 1,
+    wastePct: 10,
+    defaultWoodMaterialId: 'mr-wood-2',
+    supportingComponents: [
+      { id: 'sc-31', materialRateId: 'mr-aks-1', materialName: 'Engsel Pintu Heavy Duty 4"', group: 'aksesoris', unit: 'pcs', qtyPerSellingUnit: 3, fallbackUnitPrice: 45000 },
+      { id: 'sc-32', materialRateId: 'mr-aks-2', materialName: 'Body Kunci & Cylinder Solid', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 1, fallbackUnitPrice: 225000 },
+      { id: 'sc-33', materialRateId: 'mr-aks-3', materialName: 'Handel Pintu Stainless / Lever', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 1, fallbackUnitPrice: 185000 },
+      { id: 'sc-34', materialRateId: 'mr-fin-1', materialName: 'Woodfiller Impra / Propan', group: 'finishing', unit: 'kg', qtyPerSellingUnit: 0.4, fallbackUnitPrice: 65000 },
+      { id: 'sc-35', materialRateId: 'mr-fin-2', materialName: 'Lem Korea / Epoksi Kayu', group: 'finishing', unit: 'pcs', qtyPerSellingUnit: 2, fallbackUnitPrice: 12000 },
+      { id: 'sc-36', materialRateId: 'mr-fin-3', materialName: 'Amplas 180 / 240 / 400 (Paket Halus)', group: 'finishing', unit: 'lembar', qtyPerSellingUnit: 4, fallbackUnitPrice: 9000 },
+      { id: 'sc-37', materialRateId: 'mr-fin-4', materialName: 'Thinner ND / PU High Gloss', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.5, fallbackUnitPrice: 48000 },
+      { id: 'sc-38', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.6, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-31', materialRateId: 'mr-uph-3', materialName: 'Upah Fabrikasi Daun Pintu', group: 'upah_kerja', unit: 'unit', qtyPerSellingUnit: 1, fallbackUnitPrice: 450000 },
+      { id: 'lc-32', materialRateId: 'mr-uph-8', materialName: 'Upah Finishing Semprot per m2 / Unit', group: 'upah_kerja', unit: 'm2', qtyPerSellingUnit: 2, fallbackUnitPrice: 135000 }
+    ],
+    transportCostPerUnit: 45000,
+    targetMarginPct: 30,
+    notes: 'Daun pintu panel solid full kayu standar 90x210x4 cm + lengkap aksesoris & finishing 2 muka.'
+  },
+  {
+    id: 'rsp-4',
+    code: 'RSP-PNT-02',
+    name: 'Pintu Engineering (90x210)',
+    categoryName: 'Pintu',
+    subVariantName: 'Pintu Engineering',
+    sellingUnit: 'unit',
+    thicknessCm: 4,
+    widthCm: 10,
+    lengthCmPerSellingUnit: 580,
+    woodCoefficient: 1,
+    wastePct: 8,
+    defaultWoodMaterialId: 'mr-wood-9',
+    supportingComponents: [
+      { id: 'sc-41', materialRateId: 'mr-aks-5', materialName: 'Teakwood / Plywood Skin 3-4mm (Pintu Engineering)', group: 'aksesoris', unit: 'lembar', qtyPerSellingUnit: 2, fallbackUnitPrice: 245000 },
+      { id: 'sc-42', materialRateId: 'mr-aks-1', materialName: 'Engsel Pintu Heavy Duty 4"', group: 'aksesoris', unit: 'pcs', qtyPerSellingUnit: 3, fallbackUnitPrice: 45000 },
+      { id: 'sc-43', materialRateId: 'mr-aks-2', materialName: 'Body Kunci & Cylinder Solid', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 1, fallbackUnitPrice: 225000 },
+      { id: 'sc-44', materialRateId: 'mr-aks-3', materialName: 'Handel Pintu Stainless / Lever', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 1, fallbackUnitPrice: 185000 },
+      { id: 'sc-45', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.5, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-41', materialRateId: 'mr-uph-3', materialName: 'Upah Fabrikasi Daun Pintu', group: 'upah_kerja', unit: 'unit', qtyPerSellingUnit: 0.85, fallbackUnitPrice: 450000 },
+      { id: 'lc-42', materialRateId: 'mr-uph-8', materialName: 'Upah Finishing Semprot per m2 / Unit', group: 'upah_kerja', unit: 'm2', qtyPerSellingUnit: 2, fallbackUnitPrice: 135000 }
+    ],
+    transportCostPerUnit: 35000,
+    targetMarginPct: 30,
+    notes: 'Pintu rangka kayu solid isi grid + 2 lembar skin teakwood/plywood.'
+  },
+  {
+    id: 'rsp-5',
+    code: 'RSP-JND-01',
+    name: 'Jendela Swing / Casement (60x150)',
+    categoryName: 'Jendela',
+    subVariantName: 'Jendela Swing (Casement)',
+    sellingUnit: 'unit',
+    thicknessCm: 3.5,
+    widthCm: 8,
+    lengthCmPerSellingUnit: 420,
+    woodCoefficient: 1,
+    wastePct: 8,
+    defaultWoodMaterialId: 'mr-wood-8',
+    supportingComponents: [
+      { id: 'sc-51', materialRateId: 'mr-aks-4', materialName: 'Friction Stay / Engsel Casement Jendela', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 1, fallbackUnitPrice: 75000 },
+      { id: 'sc-52', materialRateId: 'mr-fin-1', materialName: 'Woodfiller Impra / Propan', group: 'finishing', unit: 'kg', qtyPerSellingUnit: 0.15, fallbackUnitPrice: 65000 },
+      { id: 'sc-53', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.25, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-51', materialRateId: 'mr-uph-4', materialName: 'Upah Fabrikasi Daun Jendela', group: 'upah_kerja', unit: 'unit', qtyPerSellingUnit: 1, fallbackUnitPrice: 220000 },
+      { id: 'lc-52', materialRateId: 'mr-uph-7', materialName: 'Upah Finishing Semprot per m1', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 4.2, fallbackUnitPrice: 35000 }
+    ],
+    transportCostPerUnit: 25000,
+    targetMarginPct: 30,
+    notes: 'Daun jendela ram kayu keliling 4.2 m1 per unit + casement stay.'
+  },
+  {
+    id: 'rsp-6',
+    code: 'RSP-KSI-01',
+    name: 'Kisi-Kisi Kayu Solid (4x6)',
+    categoryName: 'Kisi-Kisi',
+    subVariantName: 'Kisi-Kisi Kayu Solid',
+    sellingUnit: 'm1',
+    thicknessCm: 4,
+    widthCm: 6,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 8,
+    defaultWoodMaterialId: 'mr-wood-8',
+    supportingComponents: [
+      { id: 'sc-61', materialRateId: 'mr-fin-3', materialName: 'Amplas 180 / 240 / 400 (Paket Halus)', group: 'finishing', unit: 'lembar', qtyPerSellingUnit: 0.4, fallbackUnitPrice: 9000 },
+      { id: 'sc-62', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.06, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-61', materialRateId: 'mr-uph-2', materialName: 'Upah Fabrikasi Kusen', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 0.7, fallbackUnitPrice: 45000 },
+      { id: 'lc-62', materialRateId: 'mr-uph-7', materialName: 'Upah Finishing Semprot per m1', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 1, fallbackUnitPrice: 35000 }
+    ],
+    transportCostPerUnit: 5000,
+    targetMarginPct: 30,
+    notes: 'Kisi-kisi partisi kayu solid profil 4x6 cm per meter lari.'
+  },
+  {
+    id: 'rsp-7',
+    code: 'RSP-DCK-01',
+    name: 'Decking Kayu Outdoor (Tebal 2.5cm)',
+    categoryName: 'Decking',
+    subVariantName: 'Decking Kayu Outdoor',
+    sellingUnit: 'm2',
+    thicknessCm: 2.5,
+    widthCm: 100,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 10,
+    defaultWoodMaterialId: 'mr-wood-10',
+    supportingComponents: [
+      { id: 'sc-71', materialRateId: 'mr-aks-6', materialName: 'Skrup, Pasak & Fisher Pemasangan', group: 'aksesoris', unit: 'set', qtyPerSellingUnit: 1, fallbackUnitPrice: 25000 },
+      { id: 'sc-72', materialRateId: 'mr-fin-3', materialName: 'Amplas 180 / 240 / 400 (Paket Halus)', group: 'finishing', unit: 'lembar', qtyPerSellingUnit: 2, fallbackUnitPrice: 9000 },
+      { id: 'sc-73', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.2, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-71', materialRateId: 'mr-uph-5', materialName: 'Upah Fabrikasi Decking / Kisi-Kisi', group: 'upah_kerja', unit: 'm2', qtyPerSellingUnit: 1, fallbackUnitPrice: 125000 },
+      { id: 'lc-72', materialRateId: 'mr-uph-8', materialName: 'Upah Finishing Semprot per m2 / Unit', group: 'upah_kerja', unit: 'm2', qtyPerSellingUnit: 1, fallbackUnitPrice: 135000 }
+    ],
+    transportCostPerUnit: 25000,
+    targetMarginPct: 30,
+    notes: 'Decking kayu outdoor Ulin/Merbau tebal 2.5cm per m2 dengan alur anti-slip.'
+  },
+  {
+    id: 'rsp-8',
+    code: 'RSP-TRP-01',
+    name: 'Trap Tangga Kayu Solid (3.5x30x100)',
+    categoryName: 'Trap Tangga',
+    subVariantName: 'Trap Tangga Kayu Solid',
+    sellingUnit: 'unit',
+    thicknessCm: 3.5,
+    widthCm: 30,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 10,
+    defaultWoodMaterialId: 'mr-wood-7',
+    supportingComponents: [
+      { id: 'sc-81', materialRateId: 'mr-fin-1', materialName: 'Woodfiller Impra / Propan', group: 'finishing', unit: 'kg', qtyPerSellingUnit: 0.15, fallbackUnitPrice: 65000 },
+      { id: 'sc-82', materialRateId: 'mr-fin-2', materialName: 'Lem Korea / Epoksi Kayu', group: 'finishing', unit: 'pcs', qtyPerSellingUnit: 1, fallbackUnitPrice: 12000 },
+      { id: 'sc-83', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.2, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-81', materialRateId: 'mr-uph-6', materialName: 'Upah Fabrikasi Trap Tangga & Handrailing', group: 'upah_kerja', unit: 'unit', qtyPerSellingUnit: 1, fallbackUnitPrice: 165000 },
+      { id: 'lc-82', materialRateId: 'mr-uph-8', materialName: 'Upah Finishing Semprot per m2 / Unit', group: 'upah_kerja', unit: 'm2', qtyPerSellingUnit: 0.6, fallbackUnitPrice: 135000 }
+    ],
+    transportCostPerUnit: 20000,
+    targetMarginPct: 30,
+    notes: 'Anak tangga kayu solid 3.5 x 30 x 100 cm waste 10% = 0,01155 m3 per trap.'
+  },
+  {
+    id: 'rsp-9',
+    code: 'RSP-HDR-01',
+    name: 'Handrailing Tangga (5x7)',
+    categoryName: 'Handrailing',
+    subVariantName: 'Handrailing Tangga',
+    sellingUnit: 'm1',
+    thicknessCm: 5,
+    widthCm: 7,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 8,
+    defaultWoodMaterialId: 'mr-wood-2',
+    supportingComponents: [
+      { id: 'sc-91', materialRateId: 'mr-fin-3', materialName: 'Amplas 180 / 240 / 400 (Paket Halus)', group: 'finishing', unit: 'lembar', qtyPerSellingUnit: 0.6, fallbackUnitPrice: 9000 },
+      { id: 'sc-92', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.08, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-91', materialRateId: 'mr-uph-6', materialName: 'Upah Fabrikasi Trap Tangga & Handrailing', group: 'upah_kerja', unit: 'unit', qtyPerSellingUnit: 0.5, fallbackUnitPrice: 165000 },
+      { id: 'lc-92', materialRateId: 'mr-uph-7', materialName: 'Upah Finishing Semprot per m1', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 1, fallbackUnitPrice: 35000 }
+    ],
+    transportCostPerUnit: 8500,
+    targetMarginPct: 30,
+    notes: 'Handrailing pegangan tangga profil 5x7 cm per m1.'
+  },
+  {
+    id: 'rsp-10',
+    code: 'RSP-LST-01',
+    name: 'Profil List / Architrave (1.5x7)',
+    categoryName: 'Profil List',
+    subVariantName: 'Profil List / Architrave',
+    sellingUnit: 'm1',
+    thicknessCm: 1.5,
+    widthCm: 7,
+    lengthCmPerSellingUnit: 100,
+    woodCoefficient: 1,
+    wastePct: 8,
+    defaultWoodMaterialId: 'mr-wood-8',
+    supportingComponents: [
+      { id: 'sc-101', materialRateId: 'mr-fin-3', materialName: 'Amplas 180 / 240 / 400 (Paket Halus)', group: 'finishing', unit: 'lembar', qtyPerSellingUnit: 0.3, fallbackUnitPrice: 9000 },
+      { id: 'sc-102', materialRateId: 'mr-fin-5', materialName: 'Sanding Sealer & Top Coat PU', group: 'finishing', unit: 'liter', qtyPerSellingUnit: 0.04, fallbackUnitPrice: 145000 }
+    ],
+    laborComponents: [
+      { id: 'lc-101', materialRateId: 'mr-uph-2', materialName: 'Upah Fabrikasi Kusen', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 0.4, fallbackUnitPrice: 45000 },
+      { id: 'lc-102', materialRateId: 'mr-uph-7', materialName: 'Upah Finishing Semprot per m1', group: 'upah_kerja', unit: 'm1', qtyPerSellingUnit: 0.7, fallbackUnitPrice: 35000 }
+    ],
+    transportCostPerUnit: 3500,
+    targetMarginPct: 30,
+    notes: 'Lis architrave penutup kusen 1.5x7 cm per meter lari.'
+  }
+];
 
 export const initialMasterProducts: MasterProduct[] = [
   {
     id: 'mp-1',
-    name: 'Kusen Pintu Utama Kayu Jati Perhutani Grade A',
+    name: 'Kayu Jati Perhutani Grade A (Oven)',
     category: 'Kusen',
-    code: 'KSN-JTI-01',
+    code: 'KY-JTI-01',
     defaultThickness: 6,
     defaultWidth: 15,
-    defaultLength: 2.4,
+    defaultLength: 240,
+    lengthUnit: 'cm',
     rawMaterialCostPerM3: 14500000,
-    overheadPercentage: 15,
-    marginPercentage: 35,
-    unit: 'm1',
-    description: 'Kusen pintu tunggal / ganda bahan kayu jati TPK perhutani oven kering anti rayap.'
+    overheadPercentage: 0,
+    marginPercentage: 0,
+    unit: 'm3',
+    description: 'Balok kayu jati TPK perhutani oven kering anti rayap untuk kusen & pintu utama.'
   },
   {
     id: 'mp-2',
-    name: 'Jendela Kaca Mati & Casement Kayu Merbau',
+    name: 'Kayu Merbau Papua (Oven)',
     category: 'Jendela',
-    code: 'JND-MRB-02',
+    code: 'KY-MRB-02',
     defaultThickness: 5,
     defaultWidth: 12,
-    defaultLength: 1.5,
+    defaultLength: 200,
+    lengthUnit: 'cm',
     rawMaterialCostPerM3: 12000000,
-    overheadPercentage: 15,
-    marginPercentage: 30,
-    unit: 'm1',
-    description: 'Jendela minimalis dengan kayu merbau Papua kuat tahan cuaca luar ruangan.'
+    overheadPercentage: 0,
+    marginPercentage: 0,
+    unit: 'm3',
+    description: 'Kayu merbau Papua kuat tahan cuaca luar ruangan untuk jendela & kusen.'
   },
   {
     id: 'mp-3',
-    name: 'Panel Wall Moulding Classic Duco',
+    name: 'Kayu Kamper Samarinda (Oven)',
     category: 'Wall Moulding',
-    code: 'MBL-DUC-03',
+    code: 'KY-KMP-03',
     defaultThickness: 2,
     defaultWidth: 8,
-    defaultLength: 2.4,
+    defaultLength: 240,
+    lengthUnit: 'cm',
     rawMaterialCostPerM3: 8500000,
-    overheadPercentage: 12,
-    marginPercentage: 40,
+    overheadPercentage: 0,
+    marginPercentage: 0,
     unit: 'm1',
-    description: 'Wall moulding dinding ruang tamu finishing cat duco putih semi-gloss.'
+    description: 'Bahan kayu kamper samarinda kering untuk lis profil dan panel wall moulding.'
   },
   {
     id: 'mp-4',
-    name: 'Kitchen Set HPL Minimalist Modern',
+    name: 'Multiplek Meranti 18mm + HPL',
     category: 'Interior',
-    code: 'KIT-HPL-04',
+    code: 'BHN-MLT-04',
     defaultThickness: 1.8,
-    defaultWidth: 60,
-    defaultLength: 1.0,
+    defaultWidth: 122,
+    defaultLength: 244,
+    lengthUnit: 'cm',
     rawMaterialCostPerM3: 6500000,
-    overheadPercentage: 20,
-    marginPercentage: 45,
-    unit: 'm1',
-    description: 'Kabinet atas dan bawah multiplek meranti finishing HPL Taco & edging PVC.'
+    overheadPercentage: 0,
+    marginPercentage: 0,
+    unit: 'm2',
+    description: 'Papan multiplek meranti ukuran bahan baku standar 122×244cm untuk kabinet interior.'
   }
 ];
 
@@ -122,375 +810,6 @@ export const initialInventoryItems: InventoryItem[] = [
   }
 ];
 
-export const initialProjects: Project[] = [
-  {
-    id: 'proj-1',
-    code: 'ML-2026-001',
-    clientName: 'Bapak Dr. Hendra Wijaya',
-    clientPhone: '081234567890',
-    clientEmail: 'hendra.wijaya@gmail.com',
-    projectTitle: 'Kusen Pintu & Jendela Villa Jimbaran',
-    location: 'Jl. Uluwatu Raya No. 88, Jimbaran, Bali',
-    currentStage: 'fabrikasi',
-    startDate: '2026-11-10',
-    deadlineDate: '2026-12-25',
-    requestNotes: 'Kebutuhan kusen pintu utama double door dan jendela kaca mati dengan kayu Jati TPK untuk villa mewah.',
-    requestType: 'Kusen',
-    bomItems: [
-      {
-        id: 'bom-1',
-        itemName: 'Balok Jati Kusen Pintu Utama',
-        category: 'Kayu Log/Balok',
-        thicknessCm: 6,
-        widthCm: 15,
-        lengthM: 2.4,
-        quantity: 12,
-        unit: 'm1',
-        volumeM3: 0.2592,
-        unitPrice: 14500000,
-        totalPrice: 3758400
-      },
-      {
-        id: 'bom-2',
-        itemName: 'Balok Jati Jendela Casement',
-        category: 'Kayu Log/Balok',
-        thicknessCm: 5,
-        widthCm: 12,
-        lengthM: 1.5,
-        quantity: 20,
-        unit: 'm1',
-        volumeM3: 0.18,
-        unitPrice: 14500000,
-        totalPrice: 2610000
-      }
-    ],
-    directLaborCost: 4500000,
-    overheadCost: 1500000,
-    calculatedHPP: 12368400,
-    targetMarginPct: 35,
-    rabItems: [
-      {
-        id: 'rab-1',
-        description: 'Pengadaan & Pembuatan Kusen Pintu Utama Jati TPK',
-        volume: 24,
-        unit: 'm1',
-        unitPrice: 750000,
-        totalPrice: 18000000
-      },
-      {
-        id: 'rab-2',
-        description: 'Pengadaan & Pembuatan Jendela Kayu Jati',
-        volume: 30,
-        unit: 'm1',
-        unitPrice: 550000,
-        totalPrice: 16500000
-      }
-    ],
-    subtotalRAB: 34500000,
-    taxAmount: 3795000,
-    discountAmount: 1000000,
-    finalRABTotal: 37295000,
-    quotationNumber: 'QTN/MAJA/2026/XI/001',
-    quotationDate: '2026-11-05',
-    quotationStatus: 'Disetujui',
-    purchaseOrderStatus: 'Selesai Belanja',
-    purchasedMaterials: [
-      { materialName: 'Balok Kayu Jati TPK Grade A', qty: 0.5, unit: 'm3', cost: 7250000, date: '2026-11-12' },
-      { materialName: 'Cat Finishing Melamic Propan', qty: 5, unit: 'liter', cost: 625000, date: '2026-11-15' }
-    ],
-    fabricationStatus: 'Perakitan',
-    fabricationProgress: 65,
-    supervisorName: 'Pak Made Suardana',
-    installationStatus: 'Belum Jadwal',
-    termyns: [
-      { id: 't-1', termName: 'DP 30%', percentage: 30, amount: 11188500, dueDate: '2026-11-12', status: 'Lunas', paidDate: '2026-11-12', paymentMethod: 'Transfer BCA' },
-      { id: 't-2', termName: 'Termyn 1 (40%)', percentage: 40, amount: 14918000, dueDate: '2026-12-05', status: 'Belum Lunas' },
-      { id: 't-3', termName: 'Pelunasan (30%)', percentage: 30, amount: 11188500, dueDate: '2026-12-28', status: 'Belum Lunas' }
-    ],
-    arStatus: 'Sebagian',
-    totalAR: 37295000,
-    paidAR: 11188500,
-    createdAt: '2026-11-01'
-  },
-  {
-    id: 'proj-2',
-    code: 'ML-2026-002',
-    clientName: 'Ibu Sarah Puspita',
-    clientPhone: '081899887766',
-    clientEmail: 'sarah.puspita@yahoo.com',
-    projectTitle: 'Interior Wall Moulding & Kitchen Set Menteng',
-    location: 'Jl. Teuku Cik Ditiro No. 14, Menteng, Jakarta Pusat',
-    currentStage: 'rab_penawaran',
-    startDate: '2026-12-10',
-    deadlineDate: '2027-01-30',
-    requestNotes: 'Pemasangan wall moulding klasik di ruang tamu & ruang keluarga serta kitchen set modern HPL.',
-    requestType: 'Interior',
-    bomItems: [
-      {
-        id: 'bom-201',
-        itemName: 'Multiplek 18mm untuk Kitchen Set',
-        category: 'Kayu Olahan',
-        thicknessCm: 1.8,
-        widthCm: 60,
-        lengthM: 2.4,
-        quantity: 15,
-        unit: 'lembar',
-        volumeM3: 0.3888,
-        unitPrice: 6500000,
-        totalPrice: 2527200
-      }
-    ],
-    directLaborCost: 6000000,
-    overheadCost: 2000000,
-    calculatedHPP: 10527200,
-    targetMarginPct: 40,
-    rabItems: [
-      {
-        id: 'rab-201',
-        description: 'Wall Moulding Ruang Tamu & Keluarga Classic Duco',
-        volume: 45,
-        unit: 'm1',
-        unitPrice: 450000,
-        totalPrice: 20250000
-      },
-      {
-        id: 'rab-202',
-        description: 'Kitchen Set Top Table Granit & HPL Taco',
-        volume: 6,
-        unit: 'm1',
-        unitPrice: 3200000,
-        totalPrice: 19200000
-      }
-    ],
-    subtotalRAB: 39450000,
-    taxAmount: 4339500,
-    discountAmount: 0,
-    finalRABTotal: 43789500,
-    quotationNumber: 'QTN/MAJA/2026/XII/002',
-    quotationDate: '2026-12-02',
-    quotationStatus: 'Terkirim',
-    purchaseOrderStatus: 'Belum Belanja',
-    purchasedMaterials: [],
-    fabricationStatus: 'Antrean',
-    fabricationProgress: 0,
-    supervisorName: 'Pak Joko Santoso',
-    installationStatus: 'Belum Jadwal',
-    termyns: [
-      { id: 't-201', termName: 'DP 30%', percentage: 30, amount: 13136850, dueDate: '2026-12-10', status: 'Belum Lunas' },
-      { id: 't-202', termName: 'Pelunasan (70%)', percentage: 70, amount: 30652650, dueDate: '2027-01-30', status: 'Belum Lunas' }
-    ],
-    arStatus: 'Belum Bayar',
-    totalAR: 43789500,
-    paidAR: 0,
-    createdAt: '2026-11-28'
-  },
-  {
-    id: 'proj-3',
-    code: 'ML-2026-003',
-    clientName: 'PT Graha Megah Mandiri',
-    clientPhone: '0215557899',
-    clientEmail: 'project@grahamegah.co.id',
-    projectTitle: 'Pengadaan Kusen Pintu Proyek Ruko BSD',
-    location: 'Ruko Savia Park Blok B2 No. 12, BSD City, Tangerang',
-    currentStage: 'piutang',
-    startDate: '2026-10-01',
-    deadlineDate: '2026-11-30',
-    requestNotes: 'Pengadaan seluruh kusen pintu utama dan pintu kamar untuk 5 unit ruko 3 lantai.',
-    requestType: 'Kusen',
-    bomItems: [
-      {
-        id: 'bom-301',
-        itemName: 'Balok Kayu Merbau Proyek Ruko',
-        category: 'Kayu Log/Balok',
-        thicknessCm: 6,
-        widthCm: 14,
-        lengthM: 2.4,
-        quantity: 30,
-        unit: 'm1',
-        volumeM3: 0.6048,
-        unitPrice: 12000000,
-        totalPrice: 7257600
-      }
-    ],
-    directLaborCost: 8000000,
-    overheadCost: 3000000,
-    calculatedHPP: 18257600,
-    targetMarginPct: 30,
-    rabItems: [
-      {
-        id: 'rab-301',
-        description: 'Kusen Pintu Utama & Kamar Kayu Merbau (15 Unit Ruko)',
-        volume: 75,
-        unit: 'm1',
-        unitPrice: 480000,
-        totalPrice: 36000000
-      }
-    ],
-    subtotalRAB: 36000000,
-    taxAmount: 3960000,
-    discountAmount: 1500000,
-    finalRABTotal: 38460000,
-    quotationNumber: 'QTN/MAJA/2026/X/003',
-    quotationDate: '2026-09-25',
-    quotationStatus: 'Disetujui',
-    purchaseOrderStatus: 'Selesai Belanja',
-    purchasedMaterials: [
-      { materialName: 'Balok Kayu Merbau', qty: 0.8, unit: 'm3', cost: 9600000, date: '2026-10-05' }
-    ],
-    fabricationStatus: 'Selesai Fabrikasi',
-    fabricationProgress: 100,
-    supervisorName: 'Pak Budi Hartono',
-    installationStatus: 'Selesai & Serah Terima',
-    installationDate: '2026-11-25',
-    installationNotes: 'Pemasangan selesai dan telah di-check oleh pengawas proyek.',
-    termyns: [
-      { id: 't-301', termName: 'DP 30%', percentage: 30, amount: 11538000, dueDate: '2026-10-05', status: 'Lunas', paidDate: '2026-10-06', paymentMethod: 'Transfer Mandiri' },
-      { id: 't-302', termName: 'Termyn 1 (40%)', percentage: 40, amount: 15384000, dueDate: '2026-11-05', status: 'Lunas', paidDate: '2026-11-08', paymentMethod: 'Transfer Mandiri' },
-      { id: 't-303', termName: 'Pelunasan (30%)', percentage: 30, amount: 11538000, dueDate: '2026-12-01', status: 'Belum Lunas' }
-    ],
-    arStatus: 'Sebagian',
-    totalAR: 38460000,
-    paidAR: 26922000,
-    createdAt: '2026-09-20'
-  },
-  {
-    id: 'proj-4',
-    code: 'ML-2026-004',
-    clientName: 'Arsitek Studio Ruang Karya',
-    clientPhone: '081122334455',
-    clientEmail: 'procurement@ruangkarya.id',
-    projectTitle: 'Kusen & Pintu Minimalis Rumah Kemang',
-    location: 'Jl. Kemang Timur No. 21, Jakarta Selatan',
-    currentStage: 'permintaan',
-    startDate: '2026-12-05',
-    deadlineDate: '2027-01-20',
-    requestNotes: 'Permintaan survey ukuran 14 unit kusen pintu kamar tidur dan 8 unit jendela casement kayu kamper samarinda oven.',
-    requestType: 'Paket Lengkap',
-    bomItems: [],
-    directLaborCost: 5000000,
-    overheadCost: 1500000,
-    calculatedHPP: 6500000,
-    targetMarginPct: 35,
-    rabItems: [],
-    subtotalRAB: 28500000,
-    taxAmount: 3135000,
-    discountAmount: 0,
-    finalRABTotal: 31635000,
-    quotationNumber: 'QTN/MAJA/2026/XII/004',
-    quotationDate: '2026-12-03',
-    quotationStatus: 'Draft',
-    purchaseOrderStatus: 'Belum Belanja',
-    purchasedMaterials: [],
-    fabricationStatus: 'Antrean',
-    fabricationProgress: 0,
-    supervisorName: 'Pak Made Suardana',
-    installationStatus: 'Jadwal Survey',
-    termyns: [
-      { id: 't-401', termName: 'DP 30%', percentage: 30, amount: 9490500, dueDate: '2026-12-12', status: 'Belum Lunas' },
-      { id: 't-402', termName: 'Pelunasan (70%)', percentage: 70, amount: 22144500, dueDate: '2027-01-20', status: 'Belum Lunas' }
-    ],
-    arStatus: 'Belum Bayar',
-    totalAR: 31635000,
-    paidAR: 0,
-    createdAt: '2026-12-03'
-  },
-  {
-    id: 'proj-5',
-    code: 'ML-2026-005',
-    clientName: 'Ibu Melati Kusuma',
-    clientPhone: '081377665544',
-    clientEmail: 'melati.kusuma@gmail.com',
-    projectTitle: 'Pantry & Backdrop TV Apartemen Sudirman',
-    location: 'Apartemen Casa Domaine Tower 1, Jakarta Pusat',
-    currentStage: 'belanja',
-    startDate: '2026-11-22',
-    deadlineDate: '2026-12-30',
-    requestNotes: 'Pembuatan backdrop TV panel kisi-kisi kayu dan pantry set HPL motif marmer.',
-    requestType: 'Interior',
-    bomItems: [
-      {
-        id: 'bom-501',
-        itemName: 'Multiplek 18mm & Kisi-Kisi Kayu',
-        category: 'Kayu Olahan',
-        thicknessCm: 1.8,
-        widthCm: 60,
-        lengthM: 2.4,
-        quantity: 12,
-        unit: 'lembar',
-        volumeM3: 0.311,
-        unitPrice: 6500000,
-        totalPrice: 2021500
-      }
-    ],
-    directLaborCost: 4200000,
-    overheadCost: 1200000,
-    calculatedHPP: 7421500,
-    targetMarginPct: 40,
-    rabItems: [
-      {
-        id: 'rab-501',
-        description: 'Backdrop TV Kisi-Kisi & Kabinet Bawah HPL',
-        volume: 5,
-        unit: 'm1',
-        unitPrice: 2950000,
-        totalPrice: 14750000
-      },
-      {
-        id: 'rab-502',
-        description: 'Pantry Set Minimalis Top Solid Surface',
-        volume: 3.5,
-        unit: 'm1',
-        unitPrice: 3400000,
-        totalPrice: 11900000
-      }
-    ],
-    subtotalRAB: 26650000,
-    taxAmount: 2931500,
-    discountAmount: 500000,
-    finalRABTotal: 29081500,
-    quotationNumber: 'QTN/MAJA/2026/XI/005',
-    quotationDate: '2026-11-20',
-    quotationStatus: 'Disetujui',
-    purchaseOrderStatus: 'Sebagian',
-    purchasedMaterials: [
-      { materialName: 'Multiplek 18mm Meranti', qty: 12, unit: 'lembar', cost: 2940000, date: '2026-11-25' }
-    ],
-    fabricationStatus: 'Antrean',
-    fabricationProgress: 15,
-    supervisorName: 'Pak Joko Santoso',
-    installationStatus: 'Belum Jadwal',
-    termyns: [
-      { id: 't-501', termName: 'DP 40%', percentage: 40, amount: 11632600, dueDate: '2026-11-23', status: 'Lunas', paidDate: '2026-11-23', paymentMethod: 'Transfer BCA' },
-      { id: 't-502', termName: 'Pelunasan (60%)', percentage: 60, amount: 17448900, dueDate: '2026-12-30', status: 'Belum Lunas' }
-    ],
-    arStatus: 'Sebagian',
-    totalAR: 29081500,
-    paidAR: 11632600,
-    createdAt: '2026-11-18'
-  }
-];
+export const initialProjects: Project[] = [];
 
-export const initialDailyReports: DailyReport[] = [
-  {
-    id: 'rep-1',
-    projectId: 'proj-1',
-    date: '2026-12-02',
-    author: 'Pak Made Suardana (Pengawas)',
-    activityDescription: 'Melakukan perakitan sudut kusen pintu utama dengan pasak kayu jati serta pengecekan kesikuan siku 90 derajat. Tim tukang berjumlah 4 orang.',
-    workerCount: 4,
-    progressPercentage: 65,
-    challenges: 'Kadar air kayu sudah stabil di angka 12%, proses lem epoksi berjalan lancar.',
-    aiSummary: 'Hari ini progres fabrikasi kusen pintu utama Villa Jimbaran mencapai 65%. Perakitan sudut berjalan sangat presisi dengan 4 tenaga ahli.'
-  },
-  {
-    id: 'rep-2',
-    projectId: 'proj-1',
-    date: '2026-12-01',
-    author: 'Pak Made Suardana (Pengawas)',
-    activityDescription: 'Penyambungan dan penghalusan permukaan balok kayu jati menggunakan mesin serut ketam otomatis.',
-    workerCount: 4,
-    progressPercentage: 55,
-    challenges: 'Tidak ada kendala berarti.',
-    aiSummary: 'Proses serut ketam balok kayu jati selesai sesuai target.'
-  }
-];
+export const initialDailyReports: DailyReport[] = [];

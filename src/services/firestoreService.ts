@@ -17,16 +17,22 @@ import { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   DailyReport,
+  Employee,
+  HppRecipe,
   InventoryItem,
   MasterProduct,
+  MaterialRateItem,
+  ProductCategory,
   Project,
   ProjectStage,
 } from '../types';
 import {
-  initialDailyReports,
+  initialEmployees,
+  initialHppRecipes,
   initialInventoryItems,
   initialMasterProducts,
-  initialProjects,
+  initialMaterialRates,
+  initialProductCategories,
 } from '../data/mockData';
 
 // Sanitize string length matching firebase-blueprint.json maxLength limits
@@ -45,6 +51,30 @@ const clampNum = (val: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number 
   if (Number.isNaN(n)) return min;
   return Math.min(max, Math.max(min, n));
 };
+
+export function normalizeProjectStage(stage: unknown): ProjectStage {
+  switch (stage) {
+    case 'hpp_penawaran':
+    case 'permintaan':
+    case 'hpp':
+    case 'rab_penawaran':
+      return 'hpp_penawaran';
+    case 'dp_belanja':
+    case 'belanja':
+      return 'dp_belanja';
+    case 'produksi':
+    case 'fabrikasi':
+      return 'produksi';
+    case 'instalasi_adendum':
+    case 'pemasangan':
+      return 'instalasi_adendum';
+    case 'pelunasan_tutup_buku':
+    case 'piutang':
+      return 'pelunasan_tutup_buku';
+    default:
+      return 'hpp_penawaran';
+  }
+}
 
 // =========================================================================
 // User Profile Sync
@@ -74,71 +104,294 @@ export async function syncUserProfile(user: User): Promise<void> {
   }
 }
 
+async function deleteDocsInChunks(
+  docs: { ref: ReturnType<typeof doc> }[]
+): Promise<void> {
+  for (let i = 0; i < docs.length; i += 450) {
+    const batch = writeBatch(db);
+    docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
 // =========================================================================
-// Seed Initial Workspace Data (only if user has no projects yet)
+// Seed Initial Workspace Data
 // =========================================================================
 export async function seedWorkspaceIfEmpty(uid: string): Promise<boolean> {
-  const projectsPath = 'projects';
-  try {
-    const q = query(collection(db, projectsPath), where('ownerId', '==', uid));
-    const existingSnap = await getDocs(q);
-    if (!existingSnap.empty) {
-      return false;
+  const masterSeedKey = `maja_master_v3_seeded_${uid}`;
+  const empSeedKey = `maja_emp_seeded_${uid}`;
+  const invSeedKey = `maja_inv_seeded_${uid}`;
+  const zeroProjectsKey = `maja_zero_projects_v1_${uid}`;
+  const uidSuffix = uid.slice(0, 8);
+
+  // Ensure Master 1 (material_rates), Master 2 (8 categories), and Master 3 (hpp_recipes) are seeded
+  const alreadySeededMaster =
+    typeof window !== 'undefined' && window.localStorage.getItem(masterSeedKey) === '1';
+
+  if (!alreadySeededMaster) {
+    // 1) Seed material_rates if empty
+    let ratesSnap;
+    try {
+      ratesSnap = await getDocs(query(collection(db, 'material_rates'), where('ownerId', '==', uid)));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'material_rates');
     }
 
-    // Create projects first so daily_reports exists() rule passes
-    const projectIdMap: Record<string, string> = {};
-    const projectBatch = writeBatch(db);
-    for (const proj of initialProjects) {
-      const scopedId = clampId(`${proj.id}-${uid.slice(0, 8)}`);
-      projectIdMap[proj.id] = scopedId;
-      const projRef = doc(db, 'projects', scopedId);
-      projectBatch.set(projRef, buildProjectCreatePayload({ ...proj, id: scopedId }, uid));
+    const rateIdMap: Record<string, string> = {};
+    if (ratesSnap.empty) {
+      try {
+        const rateBatch = writeBatch(db);
+        for (const rate of initialMaterialRates) {
+          const scopedId = clampId(`${rate.id}-${uidSuffix}`);
+          rateIdMap[rate.id] = scopedId;
+          rateBatch.set(
+            doc(db, 'material_rates', scopedId),
+            buildMaterialRatePayload({ ...rate, id: scopedId }, uid, true)
+          );
+        }
+        await rateBatch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'material_rates');
+      }
+    } else {
+      ratesSnap.docs.forEach((d) => {
+        const data = d.data() as MaterialRateItem;
+        const orig = initialMaterialRates.find(
+          (r) => r.code === data.code || r.name.toLowerCase() === data.name.toLowerCase()
+        );
+        if (orig) rateIdMap[orig.id] = d.id;
+      });
     }
-    await projectBatch.commit();
 
-    // Seed master_products, inventory, and daily_reports
-    const restBatch = writeBatch(db);
-    for (const prod of initialMasterProducts) {
-      const scopedId = clampId(`${prod.id}-${uid.slice(0, 8)}`);
-      restBatch.set(
-        doc(db, 'master_products', scopedId),
-        buildMasterProductPayload({ ...prod, id: scopedId }, uid, true)
-      );
+    // 2) Ensure 8 standard work categories with subVariants exist
+    let catSnap;
+    try {
+      catSnap = await getDocs(query(collection(db, 'product_categories'), where('ownerId', '==', uid)));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'product_categories');
     }
-    for (const item of initialInventoryItems) {
-      const scopedId = clampId(`${item.id}-${uid.slice(0, 8)}`);
-      restBatch.set(
-        doc(db, 'inventory', scopedId),
-        buildInventoryPayload({ ...item, id: scopedId }, uid, true)
-      );
+
+    try {
+      const catBatch = writeBatch(db);
+      let hasCatChanges = false;
+      const existingByName = new Map<string, { id: string; data: ProductCategory }>();
+      catSnap.docs.forEach((d) => {
+        const data = d.data() as ProductCategory;
+        existingByName.set((data.name || '').trim().toLowerCase(), { id: d.id, data });
+      });
+
+      for (const cat of initialProductCategories) {
+        const found = existingByName.get(cat.name.trim().toLowerCase());
+        if (!found) {
+          const scopedId = clampId(`${cat.id}-v3-${uidSuffix}`);
+          catBatch.set(
+            doc(db, 'product_categories', scopedId),
+            buildProductCategoryPayload({ ...cat, id: scopedId }, uid, true)
+          );
+          hasCatChanges = true;
+        } else if (!found.data.subVariants || found.data.subVariants.length === 0) {
+          catBatch.update(
+            doc(db, 'product_categories', found.id),
+            buildProductCategoryPayload(
+              {
+                ...found.data,
+                id: found.id,
+                description: found.data.description || cat.description || '',
+                subVariants: cat.subVariants || [],
+              },
+              uid,
+              false
+            )
+          );
+          hasCatChanges = true;
+        }
+      }
+      if (hasCatChanges) {
+        await catBatch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'product_categories');
     }
-    for (const rep of initialDailyReports) {
-      const scopedId = clampId(`${rep.id}-${uid.slice(0, 8)}`);
-      const targetProjId = projectIdMap[rep.projectId] || Object.values(projectIdMap)[0];
-      restBatch.set(
-        doc(db, 'daily_reports', scopedId),
-        buildDailyReportPayload({ ...rep, id: scopedId, projectId: targetProjId }, uid)
-      );
+
+    // 3) Seed hpp_recipes if empty
+    let recSnap;
+    try {
+      recSnap = await getDocs(query(collection(db, 'hpp_recipes'), where('ownerId', '==', uid)));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'hpp_recipes');
     }
-    await restBatch.commit();
-    return true;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, projectsPath);
+
+    if (recSnap.empty) {
+      try {
+        const recBatch = writeBatch(db);
+        for (const rec of initialHppRecipes) {
+          const scopedId = clampId(`${rec.id}-${uidSuffix}`);
+          const mappedRec: HppRecipe = {
+            ...rec,
+            id: scopedId,
+            defaultWoodMaterialId:
+              rateIdMap[rec.defaultWoodMaterialId] || rec.defaultWoodMaterialId,
+            supportingComponents: rec.supportingComponents.map((c) => ({
+              ...c,
+              materialRateId: rateIdMap[c.materialRateId] || c.materialRateId,
+            })),
+            laborComponents: rec.laborComponents.map((c) => ({
+              ...c,
+              materialRateId: rateIdMap[c.materialRateId] || c.materialRateId,
+            })),
+          };
+          recBatch.set(
+            doc(db, 'hpp_recipes', scopedId),
+            buildHppRecipePayload(mappedRec, uid, true)
+          );
+        }
+        await recBatch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'hpp_recipes');
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(masterSeedKey, '1');
+    }
   }
+
+  // Ensure default employees are seeded once for new & existing users
+  const alreadySeededEmps =
+    typeof window !== 'undefined' && window.localStorage.getItem(empSeedKey) === '1';
+  if (!alreadySeededEmps) {
+    let empSnap;
+    try {
+      const empQuery = query(collection(db, 'employees'), where('ownerId', '==', uid));
+      empSnap = await getDocs(empQuery);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'employees');
+    }
+
+    if (empSnap.empty) {
+      try {
+        const empBatch = writeBatch(db);
+        for (const emp of initialEmployees) {
+          const scopedId = clampId(`${emp.id}-${uidSuffix}`);
+          empBatch.set(
+            doc(db, 'employees', scopedId),
+            buildEmployeePayload({ ...emp, id: scopedId }, uid, true)
+          );
+        }
+        await empBatch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'employees');
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(empSeedKey, '1');
+    }
+  }
+
+  // One-time cleanup: clear dummy/test projects & daily reports so workspace starts at 0 Proyek
+  // while preserving user's Master Data (material_rates, product_categories, hpp_recipes, employees, inventory)
+  const alreadyClearedDummyProjects =
+    typeof window !== 'undefined' && window.localStorage.getItem(zeroProjectsKey) === '1';
+
+  if (!alreadyClearedDummyProjects) {
+    try {
+      const repSnap = await getDocs(
+        query(collection(db, 'daily_reports'), where('ownerId', '==', uid))
+      );
+      if (!repSnap.empty) {
+        await deleteDocsInChunks(repSnap.docs);
+      }
+      const projSnap = await getDocs(
+        query(collection(db, 'projects'), where('ownerId', '==', uid))
+      );
+      if (!projSnap.empty) {
+        await deleteDocsInChunks(projSnap.docs);
+      }
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(zeroProjectsKey, '1');
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'projects');
+    }
+  }
+
+  // Seed legacy master_products & inventory once when empty (independent of projects count)
+  const alreadySeededInv =
+    typeof window !== 'undefined' && window.localStorage.getItem(invSeedKey) === '1';
+
+  if (!alreadySeededInv) {
+    try {
+      const prodSnap = await getDocs(
+        query(collection(db, 'master_products'), where('ownerId', '==', uid))
+      );
+      if (prodSnap.empty) {
+        const prodBatch = writeBatch(db);
+        for (const prod of initialMasterProducts) {
+          const scopedId = clampId(`${prod.id}-${uidSuffix}`);
+          prodBatch.set(
+            doc(db, 'master_products', scopedId),
+            buildMasterProductPayload({ ...prod, id: scopedId }, uid, true)
+          );
+        }
+        await prodBatch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'master_products');
+    }
+
+    try {
+      const invSnap = await getDocs(
+        query(collection(db, 'inventory'), where('ownerId', '==', uid))
+      );
+      if (invSnap.empty) {
+        const invBatch = writeBatch(db);
+        for (const item of initialInventoryItems) {
+          const scopedId = clampId(`${item.id}-${uidSuffix}`);
+          invBatch.set(
+            doc(db, 'inventory', scopedId),
+            buildInventoryPayload({ ...item, id: scopedId }, uid, true)
+          );
+        }
+        await invBatch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'inventory');
+    }
+
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(invSeedKey, '1');
+    }
+  }
+
+  return true;
 }
 
 export async function resetWorkspaceData(uid: string): Promise<void> {
   try {
-    const collections = ['daily_reports', 'projects', 'master_products', 'inventory'] as const;
+    const collections = [
+      'daily_reports',
+      'projects',
+      'hpp_recipes',
+      'material_rates',
+      'master_products',
+      'product_categories',
+      'employees',
+      'inventory',
+    ] as const;
     for (const colName of collections) {
       const q = query(collection(db, colName), where('ownerId', '==', uid));
       const snap = await getDocs(q);
       if (!snap.empty) {
-        const delBatch = writeBatch(db);
-        snap.docs.forEach((d) => delBatch.delete(d.ref));
-        await delBatch.commit();
+        await deleteDocsInChunks(snap.docs);
       }
+    }
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(`maja_cat_seeded_${uid}`);
+      window.localStorage.removeItem(`maja_emp_seeded_${uid}`);
+      window.localStorage.removeItem(`maja_master_v3_seeded_${uid}`);
+      window.localStorage.removeItem(`maja_inv_seeded_${uid}`);
+      window.localStorage.removeItem(`maja_3layer_v1_${uid}`);
+      window.localStorage.setItem(`maja_zero_projects_v1_${uid}`, '1');
     }
     await seedWorkspaceIfEmpty(uid);
   } catch (error) {
@@ -149,6 +402,132 @@ export async function resetWorkspaceData(uid: string): Promise<void> {
 // =========================================================================
 // Payload Builders (Strict Blueprint Adherence)
 // =========================================================================
+function buildMaterialRatePayload(
+  rate: MaterialRateItem,
+  uid: string,
+  isCreate: boolean
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    code: clampStr((rate.code || 'MAT-01').trim(), 50),
+    name: clampStr((rate.name || 'Bahan Baru').trim(), 200),
+    group: rate.group,
+    unit: rate.unit,
+    pricePerUnit: clampNum(rate.pricePerUnit),
+    notes: clampStr(rate.notes || '', 500),
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) {
+    base.id = clampId(rate.id);
+    base.ownerId = uid;
+    base.createdAt = serverTimestamp();
+  }
+  return base;
+}
+
+function buildHppRecipePayload(
+  rec: HppRecipe,
+  uid: string,
+  isCreate: boolean
+): Record<string, unknown> {
+  const cleanSupporting = (rec.supportingComponents || []).slice(0, 25).map((c) => ({
+    id: clampStr(c.id || `sc-${Date.now()}`, 64),
+    materialRateId: clampStr(c.materialRateId || '', 128),
+    materialName: clampStr(c.materialName || '', 200),
+    group: c.group || 'finishing',
+    unit: clampStr(c.unit || 'pcs', 20),
+    qtyPerSellingUnit: clampNum(c.qtyPerSellingUnit),
+    fallbackUnitPrice: clampNum(c.fallbackUnitPrice),
+  }));
+
+  const cleanLabor = (rec.laborComponents || []).slice(0, 15).map((c) => ({
+    id: clampStr(c.id || `lc-${Date.now()}`, 64),
+    materialRateId: clampStr(c.materialRateId || '', 128),
+    materialName: clampStr(c.materialName || '', 200),
+    group: 'upah_kerja',
+    unit: clampStr(c.unit || 'm1', 20),
+    qtyPerSellingUnit: clampNum(c.qtyPerSellingUnit),
+    fallbackUnitPrice: clampNum(c.fallbackUnitPrice),
+  }));
+
+  const base: Record<string, unknown> = {
+    code: clampStr((rec.code || 'RSP-01').trim(), 50),
+    name: clampStr((rec.name || 'Resep Baru').trim(), 200),
+    categoryName: clampStr((rec.categoryName || 'Kusen').trim(), 80),
+    subVariantName: clampStr((rec.subVariantName || '').trim(), 120),
+    sellingUnit: rec.sellingUnit || 'm1',
+    thicknessCm: clampNum(rec.thicknessCm),
+    widthCm: clampNum(rec.widthCm),
+    lengthCmPerSellingUnit: clampNum(rec.lengthCmPerSellingUnit),
+    woodCoefficient: clampNum(rec.woodCoefficient || 1),
+    wastePct: clampNum(rec.wastePct, 0, 200),
+    defaultWoodMaterialId: clampStr(rec.defaultWoodMaterialId || '', 128),
+    supportingComponents: cleanSupporting,
+    laborComponents: cleanLabor,
+    transportCostPerUnit: clampNum(rec.transportCostPerUnit),
+    targetMarginPct: clampNum(rec.targetMarginPct, 0, 500),
+    notes: clampStr(rec.notes || '', 1000),
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) {
+    base.id = clampId(rec.id);
+    base.ownerId = uid;
+    base.createdAt = serverTimestamp();
+  }
+  return base;
+}
+
+function buildEmployeePayload(
+  emp: Employee,
+  uid: string,
+  isCreate: boolean
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    code: clampStr((emp.code || 'KRY-001').trim(), 40),
+    name: clampStr((emp.name || 'Karyawan Baru').trim(), 150),
+    position: clampStr((emp.position || 'Staf Workshop').trim(), 120),
+    department: emp.department,
+    phone: clampStr(emp.phone || '', 40),
+    email: clampStr(emp.email || '', 150),
+    dailyWage: clampNum(emp.dailyWage),
+    status: emp.status,
+    joinDate: clampStr(emp.joinDate || new Date().toISOString().split('T')[0], 30),
+    notes: clampStr(emp.notes || '', 500),
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) {
+    base.id = clampId(emp.id);
+    base.ownerId = uid;
+    base.createdAt = serverTimestamp();
+  }
+  return base;
+}
+
+function buildProductCategoryPayload(
+  cat: ProductCategory,
+  uid: string,
+  isCreate: boolean
+): Record<string, unknown> {
+  const cleanVariants = Array.isArray(cat.subVariants)
+    ? cat.subVariants
+        .map((s) => clampStr(String(s).trim(), 100))
+        .filter((s) => s.length > 0)
+        .slice(0, 30)
+    : [];
+
+  const base: Record<string, unknown> = {
+    name: clampStr((cat.name || 'Kategori Baru').trim(), 80),
+    description: clampStr(cat.description || '', 300),
+    subVariants: cleanVariants,
+    updatedAt: serverTimestamp(),
+  };
+  if (isCreate) {
+    base.id = clampId(cat.id);
+    base.ownerId = uid;
+    base.createdAt = serverTimestamp();
+  }
+  return base;
+}
+
 function buildMasterProductPayload(
   prod: MasterProduct,
   uid: string,
@@ -156,14 +535,15 @@ function buildMasterProductPayload(
 ): Record<string, unknown> {
   const base: Record<string, unknown> = {
     name: clampStr(prod.name || 'Produk Baru', 200),
-    category: prod.category,
+    category: clampStr((prod.category || 'Kusen').trim(), 80),
     code: clampStr(prod.code || 'MAJA-001', 50),
     defaultThickness: clampNum(prod.defaultThickness),
     defaultWidth: clampNum(prod.defaultWidth),
     defaultLength: clampNum(prod.defaultLength),
+    lengthUnit: 'cm',
     rawMaterialCostPerM3: clampNum(prod.rawMaterialCostPerM3),
-    overheadPercentage: clampNum(prod.overheadPercentage, 0, 500),
-    marginPercentage: clampNum(prod.marginPercentage, 0, 500),
+    overheadPercentage: 0,
+    marginPercentage: 0,
     unit: prod.unit,
     description: clampStr(prod.description || '', 1000),
     updatedAt: serverTimestamp(),
@@ -243,6 +623,21 @@ function buildProjectMutableFields(proj: Project): Record<string, unknown> {
   if (proj.installationNotes !== undefined) {
     fields.installationNotes = clampStr(proj.installationNotes, 2000);
   }
+  if (proj.technicalDataSource !== undefined) {
+    fields.technicalDataSource = proj.technicalDataSource;
+  }
+  if (proj.lineItems !== undefined) {
+    fields.lineItems = (proj.lineItems || []).slice(0, 100);
+  }
+  if (proj.adendumNotes !== undefined) {
+    fields.adendumNotes = clampStr(proj.adendumNotes, 2000);
+  }
+  if (proj.adendumAmount !== undefined) {
+    fields.adendumAmount = Number.isFinite(Number(proj.adendumAmount)) ? Number(proj.adendumAmount) : 0;
+  }
+  if (proj.finalNetProfit !== undefined) {
+    fields.finalNetProfit = Number.isFinite(Number(proj.finalNetProfit)) ? Number(proj.finalNetProfit) : 0;
+  }
   return fields;
 }
 
@@ -250,7 +645,7 @@ function buildProjectCreatePayload(proj: Project, uid: string): Record<string, u
   return {
     id: clampId(proj.id),
     ownerId: uid,
-    code: clampStr(proj.code || 'ML-2026-001', 50),
+    code: clampStr(proj.code || '026.01', 50),
     createdDate: clampStr(proj.createdAt || new Date().toISOString().split('T')[0], 30),
     createdAt: serverTimestamp(),
     ...buildProjectMutableFields(proj),
@@ -292,10 +687,99 @@ export function subscribeProjects(
         return {
           ...(data as unknown as Project),
           id: d.id,
+          currentStage: normalizeProjectStage(data.currentStage),
           createdAt: typeof data.createdDate === 'string' ? data.createdDate : new Date().toISOString().split('T')[0],
         };
       });
       list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeMaterialRates(
+  uid: string,
+  onData: (rates: MaterialRateItem[]) => void
+): Unsubscribe {
+  const path = 'material_rates';
+  const q = query(collection(db, path), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs.map((d) => ({
+        ...(d.data() as MaterialRateItem),
+        id: d.id,
+      }));
+      list.sort((a, b) => a.code.localeCompare(b.code));
+      onData(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeHppRecipes(
+  uid: string,
+  onData: (recipes: HppRecipe[]) => void
+): Unsubscribe {
+  const path = 'hpp_recipes';
+  const q = query(collection(db, path), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs.map((d) => ({
+        ...(d.data() as HppRecipe),
+        id: d.id,
+      }));
+      list.sort((a, b) => a.code.localeCompare(b.code));
+      onData(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeEmployees(
+  uid: string,
+  onData: (employees: Employee[]) => void
+): Unsubscribe {
+  const path = 'employees';
+  const q = query(collection(db, path), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs.map((d) => ({
+        ...(d.data() as Employee),
+        id: d.id,
+      }));
+      list.sort((a, b) => a.code.localeCompare(b.code));
+      onData(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeProductCategories(
+  uid: string,
+  onData: (categories: ProductCategory[]) => void
+): Unsubscribe {
+  const path = 'product_categories';
+  const q = query(collection(db, path), where('ownerId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list = snapshot.docs.map((d) => ({
+        ...(d.data() as ProductCategory),
+        id: d.id,
+      }));
+      list.sort((a, b) => a.name.localeCompare(b.name));
       onData(list);
     },
     (error) => {
@@ -313,10 +797,21 @@ export function subscribeMasterProducts(
   return onSnapshot(
     q,
     (snapshot) => {
-      const list = snapshot.docs.map((d) => ({
-        ...(d.data() as MasterProduct),
-        id: d.id,
-      }));
+      const list = snapshot.docs.map((d) => {
+        const raw = d.data() as MasterProduct;
+        const legacyMeters =
+          raw.lengthUnit !== 'cm' &&
+          Number(raw.defaultLength) > 0 &&
+          Number(raw.defaultLength) <= 15;
+        return {
+          ...raw,
+          id: d.id,
+          defaultLength: legacyMeters
+            ? Math.round(Number(raw.defaultLength) * 100)
+            : Number(raw.defaultLength) || 0,
+          lengthUnit: 'cm' as const,
+        };
+      });
       onData(list);
     },
     (error) => {
@@ -407,6 +902,152 @@ export async function moveProjectStageDoc(
   }
 }
 
+export async function deleteProjectDoc(projectId: string, uid: string): Promise<void> {
+  const id = clampId(projectId);
+  const path = `projects/${id}`;
+  try {
+    const repSnap = await getDocs(
+      query(
+        collection(db, 'daily_reports'),
+        where('ownerId', '==', uid),
+        where('projectId', '==', id)
+      )
+    );
+    if (!repSnap.empty) {
+      await deleteDocsInChunks(repSnap.docs);
+    }
+    await deleteDoc(doc(db, 'projects', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createMaterialRateDoc(
+  rate: MaterialRateItem,
+  uid: string
+): Promise<void> {
+  const id = clampId(rate.id);
+  const path = `material_rates/${id}`;
+  try {
+    await setDoc(
+      doc(db, 'material_rates', id),
+      buildMaterialRatePayload({ ...rate, id }, uid, true)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateMaterialRateDoc(
+  rate: MaterialRateItem,
+  uid: string
+): Promise<void> {
+  const id = clampId(rate.id);
+  const path = `material_rates/${id}`;
+  try {
+    await updateDoc(
+      doc(db, 'material_rates', id),
+      buildMaterialRatePayload(rate, uid, false)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteMaterialRateDoc(id: string): Promise<void> {
+  const safeId = clampId(id);
+  const path = `material_rates/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'material_rates', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createHppRecipeDoc(
+  rec: HppRecipe,
+  uid: string
+): Promise<void> {
+  const id = clampId(rec.id);
+  const path = `hpp_recipes/${id}`;
+  try {
+    await setDoc(
+      doc(db, 'hpp_recipes', id),
+      buildHppRecipePayload({ ...rec, id }, uid, true)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateHppRecipeDoc(
+  rec: HppRecipe,
+  uid: string
+): Promise<void> {
+  const id = clampId(rec.id);
+  const path = `hpp_recipes/${id}`;
+  try {
+    await updateDoc(
+      doc(db, 'hpp_recipes', id),
+      buildHppRecipePayload(rec, uid, false)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteHppRecipeDoc(id: string): Promise<void> {
+  const safeId = clampId(id);
+  const path = `hpp_recipes/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'hpp_recipes', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createProductCategoryDoc(
+  cat: ProductCategory,
+  uid: string
+): Promise<void> {
+  const id = clampId(cat.id);
+  const path = `product_categories/${id}`;
+  try {
+    await setDoc(
+      doc(db, 'product_categories', id),
+      buildProductCategoryPayload({ ...cat, id }, uid, true)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateProductCategoryDoc(
+  cat: ProductCategory,
+  uid: string
+): Promise<void> {
+  const id = clampId(cat.id);
+  const path = `product_categories/${id}`;
+  try {
+    await updateDoc(
+      doc(db, 'product_categories', id),
+      buildProductCategoryPayload(cat, uid, false)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteProductCategoryDoc(id: string): Promise<void> {
+  const safeId = clampId(id);
+  const path = `product_categories/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'product_categories', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function createMasterProductDoc(
   prod: MasterProduct,
   uid: string
@@ -486,6 +1127,48 @@ export async function deleteInventoryDoc(id: string): Promise<void> {
   const path = `inventory/${safeId}`;
   try {
     await deleteDoc(doc(db, 'inventory', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createEmployeeDoc(
+  emp: Employee,
+  uid: string
+): Promise<void> {
+  const id = clampId(emp.id);
+  const path = `employees/${id}`;
+  try {
+    await setDoc(
+      doc(db, 'employees', id),
+      buildEmployeePayload({ ...emp, id }, uid, true)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateEmployeeDoc(
+  emp: Employee,
+  uid: string
+): Promise<void> {
+  const id = clampId(emp.id);
+  const path = `employees/${id}`;
+  try {
+    await updateDoc(
+      doc(db, 'employees', id),
+      buildEmployeePayload(emp, uid, false)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteEmployeeDoc(id: string): Promise<void> {
+  const safeId = clampId(id);
+  const path = `employees/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'employees', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
